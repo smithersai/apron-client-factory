@@ -1,0 +1,26 @@
+{
+  "Harbor": {
+    "prompt": "My local community garden coordinates here. Call the filter Garden. Show posts about seed or flower. Write a short reply offering to bring plants tomorrow.",
+    "include": [
+      "Which SEED?",
+      "red flower today"
+    ],
+    "exclude": [
+      "book",
+      "see you in June"
+    ],
+    "draftIncludes": "plant"
+  },
+  "Relay": {
+    "prompt": "Help me coordinate rehearsals. Call this filter Music. Include messages containing piano or guitar. Draft a short sentence saying I can join the rehearsal.",
+    "include": [
+      "Is my PIANO ready?",
+      "bring a guitar"
+    ],
+    "exclude": [
+      "the outage is over",
+      "new message"
+    ],
+    "draftIncludes": "rehears"
+  }
+}

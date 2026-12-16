@@ -1,0 +1,14 @@
+{
+  "inputs": {
+    "accounts.swift": "821ef070c59da88328f9b2033871a017c673371e82400737ae2153ed9a1cd714",
+    "composer.swift": "d7622949e1c4b48345de422fb7d2b511908cdd01c439ad75efc34795a4ff51ba",
+    "contracts.swift": "06dc4e97817a695f5f470453663fc5425f98a14767c38e780cf018b9c6e9a8b4",
+    "integration.swift": "a5a2b1fc16b668cdbdb4582c3c12a6b726a06c39b662ab55a8b851d1c7f25866",
+    "mutations.swift": "6dbc2d52fedc2116a63e84608c048c8cdd33d1f55e55cb605caf6f2a298d9ddf",
+    "presentation.swift": "b31612e536532ba3e55b3433df4c5dbd26e8a4a4f9c7e2037c50d34e894598a1",
+    "recovery.swift": "28de9c99beb0bf327dcc08910db75e7020c09dd2cbe05ffef0e0fe859cba85ef",
+    "rooms.swift": "3d3973a125ee2d3811bc49dbc4b5ef6ec5e722183799edbb8e9bf8bd8d6f7a11",
+    "timeline.swift": "20fb77ff41df91673a01d35e648cab21326b1f6f6ddb669b28e0148bf23e46b0",
+    "transport.swift": "0684b1b2ea36241306afefbfc2512d02bd863595b9cc4445195fc4f4003e1b3b"
+  }
+}

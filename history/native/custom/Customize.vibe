@@ -1,0 +1,21 @@
+// The model designs a workflow. It never writes native source or opens a socket.
+import { AgentAction } from "@smthrs/agent"
+import { Action, Flow } from "@smthrs/flow"
+import { Schema } from "effect"
+
+const effects = { reads: [], writes: [], tier: "compensable", mode: "expected", onConflict: "serialize" } as const
+export const Design = Action.make("Desktop/Design", {
+  payload: { prompt: Schema.String }, success: Schema.String, error: AgentAction.AgentFailure,
+  tier: "compensable", effects,
+  fileBoundary: { readSet: [], writeSet: [], boundaryMode: "hard" },
+})
+export const instruction = "Return a single JSON object with label (short name for a message filter), first and second (two distinct single-word triggers in lowercase, matching either), and draft (one useful short English reply sentence). Use the user's exact triggers. A draft is editable and never sent automatically."
+export const designer = AgentAction.implement(Design, {
+  seat: "local:qwen2.5-coder-3b-instruct-q4-k-m-llamacpp-b13382",
+  system: [instruction],
+  prompt: ({ prompt }) => prompt,
+})
+export const Customize = Flow.make("Desktop/Customize", {
+  payload: { prompt: Schema.String }, success: Schema.String, error: AgentAction.AgentFailure,
+  effects, body: ({ prompt }) => Design.call({ prompt }),
+})

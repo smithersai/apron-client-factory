@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".vibe/library",
+    "outDir": "dist/agent",
+    "rewriteRelativeImportExtensions": true,
+    "declaration": true,
+    "declarationDir": ".vibe/source/agent"
+  },
+  "include": [".vibe/library/*.vibe"]
+}

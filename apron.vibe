@@ -1,0 +1,110 @@
+// Eval: build a complete, native macOS Apron client from an empty workspace.
+// SwiftUI + AppKit are this benchmark's target. Apron itself is platform-neutral.
+// Run the offline evidence gate with bun run eval:apron -- <capture.json>.
+import { build, type Feature } from "./parallel.js"
+import { CaseExecutor, Runner, Suite } from "@smthrs/evals"
+import { Binding, Scorer } from "@smthrs/scorers"
+import { Effect, Layer } from "effect"
+
+const source = "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/"
+
+export const features: Feature[] = [
+  {
+    name: "contracts",
+    sources: [source + "PROTOCOL.md#36-core-conformance-checklist", source + "tests/fixtures/wire/README.md"],
+    docs: "Design a standalone native macOS chat app. Freeze Swift interfaces for a frame transport, room projections, a protected account store and a desktop view model. Specify offline fixture injection and accessibility identifiers.",
+    tests: "Compile consumers against mock neighbors. Open a minimal guest server and a capability-rich server with the same title. Assert that account, drafts, room and message keys remain scoped by normalized server address. No browser, live server or credentials in tests.",
+    implement: "Define shared Swift value types, injectable services and isolated per-server state. Keep transport independent of SwiftUI."
+  },
+  {
+    name: "transport",
+    sources: [source + "PROTOCOL.md#1-transport--framing", source + "tests/fixtures/wire/session/request-errors.json"],
+    docs: "Document the WebSocket text envelope, opaque string request IDs, reply correlation and the distinction between retry and a new operation.",
+    tests: "Before the first server frame send nothing. Accept extra keys and unknown notifications. Resolve replies B then A with distinct IDs. Retry identical params with the same ID after disconnect, assign a new ID after editing. Surface -32002 and respect retry_after. Reject malformed frames without dropping drafts.",
+    implement: "Build a cancellable JSON WebSocket transport with a pending-request table, bounded decoding, typed errors and injected time."
+  },
+  {
+    name: "accounts",
+    sources: [source + "PROTOCOL.md#32-authentication", source + "tests/fixtures/wire/session/auth-barrier.json", source + "tests/fixtures/wire/session/sign-in.json"],
+    docs: "Describe guest and token sign-in when advertised, the auth barrier, server replacement and explicit sign-out.",
+    tests: "Select guest Ada on a server offering guest. Send exactly one auth request. Never submit a room request before result.you. On reconnect authenticate again. On denial show a recoverable error. Remove token capability and prove the account secret never crosses into another connection, preferences or logs.",
+    implement: "Implement add, switch, reconnect and forget server flows with native forms and Keychain storage. Warn on version mismatch and retain usable core functions."
+  },
+  {
+    name: "rooms",
+    sources: [source + "PROTOCOL.md#42-rooms", source + "tests/fixtures/wire/session/rooms.json", source + "tests/fixtures/wire/session/membership.json"],
+    docs: "Specify the room sidebar, threads, member list and default room when rooms is unavailable.",
+    tests: "On a core-only server send without room_id, learn general from broadcast and show it by ID. With rooms enabled list joined rooms, join a second room and leave it. Update title and membership without duplicate entries. Replace capabilities with [] and keep visible content while removing unsupported controls.",
+    implement: "Connect native sidebar selection and membership actions to room records. Preserve separate drafts and unread state."
+  },
+  {
+    name: "timeline",
+    sources: [source + "PROTOCOL.md#23-records-and-replay", source + "tests/fixtures/wire/replay/11-numeric-ordering.json", source + "tests/fixtures/wire/replay/12-room-moves.json"],
+    docs: "Define a single reducer for live, history and embedded records, with numeric ordering and complete snapshots.",
+    tests: "Replay each fixture with and without the jsonrpc key. For message 2 apply log 10 then 9. Keep ten, sort IDs 2, 12, 100 numerically. Remove omitted fields on replacement. Moving a message must remove the source-room copy. Compare intermediate projections as well as final rooms.",
+    implement: "Index immutable snapshots by server and message ID. Publish stable ordered, virtualized rows without losing scroll position."
+  },
+  {
+    name: "composer",
+    sources: [source + "PROTOCOL.md#35-messages", source + "tests/fixtures/wire/session/core-session.json", source + "tests/fixtures/wire/session/message-saves.json"],
+    docs: "Describe text, replies, mentions, send status, draft lifecycle and server-authoritative delivery.",
+    tests: "Send Hello with Return. Shift-Return inserts a newline. Deliver the broadcast before the correlated result and in reverse order. Both paths leave exactly one message and no pending item. Simulate a rejection and preserve editable text. Reopening a room restores its unsent draft. Resolve a reference without inventing an author.",
+    implement: "Implement an accessible native composer and reply preview with optimistic reconciliation, visible failure and explicit retry."
+  },
+  {
+    name: "recovery",
+    sources: [source + "PROTOCOL.md#435-replay-and-recovery", source + "tests/fixtures/wire/session/reconnect-history.json", source + "tests/fixtures/wire/session/history-boundaries.json"],
+    docs: "Specify per-room checkpoints, inclusive bounds, buffered live updates and retention gaps.",
+    tests: "From C=9 to H=13 request after 10 and before 13. Buffer live 15 while pages arrive, discard duplicates at or below H, and advance only when more is false. If the lower bound skips required records, clear only that room. Interrupt recovery and verify the prior checkpoint survives.",
+    implement: "Build history paging and offline restart with a transactional local cache and per-room gap recovery."
+  },
+  {
+    name: "mutations",
+    sources: [source + "PROTOCOL.md#44-edit", source + "PROTOCOL.md#47-reactions", source + "tests/fixtures/wire/replay/05-tombstone.json", source + "tests/fixtures/wire/replay/14-reactions.json"],
+    docs: "Specify advertised edit, delete and reaction capabilities. Distinguish an edit from a new post.",
+    tests: "Edit through message with the original message_id. Delete, then replay stale and equal-log content. The tombstone wins and hides reactions. Replace only the sender's complete emoji set, collapse duplicates, and clear it with []. Reject a denied edit without losing the last confirmed version.",
+    implement: "Add native contextual actions, confirmation and reaction picker with capability-aware requests and snapshot reconciliation."
+  },
+  {
+    name: "presentation",
+    sources: [source + "PROTOCOL.md#331-user-objects", source + "PROTOCOL.md#352-rendering", source + "tests/fixtures/wire/replay/18-user-id-forms.json"],
+    docs: "Define accessible author labels, safe rendering, embed fallbacks, status and activity indicators.",
+    tests: "Two users named Ada must render with distinct IDs. A partial user update keeps other fields. Disable raw HTML in CommonMark and do not auto-fetch a remote embed. Show an unsupported embed card. Remove activity controls and stale presence on capability loss. Test long Unicode text and keyboard-only focus at narrow width.",
+    implement: "Build native message views and member details with accessible labels, safe attributed text, explicit link handling and optional presence."
+  },
+  {
+    name: "integration",
+    sources: [source + "PROTOCOL.md", source + "DEVELOPMENT.md", source + "tests/conformance/conform_client.py"],
+    docs: "Document a reproducible macOS app build, offline launch, custom server setup and the supported v11 capability matrix.",
+    tests: "Build all Swift modules into a launchable app. Drive native accessibility controls through add server, sign in, room switch, send, edit, react, reconnect and sign out. Capture the native process, loaded frameworks, window controls, wire and projections. Deny all external traffic. A web shell, a headless mock, lost draft or duplicate delivery fails.",
+    implement: "Wire the SwiftUI App entrypoint, keyboard commands, windows, connection status and settings. Ship build and test instructions using the native Swift toolchain."
+  },
+]
+
+export const Apron = build("Apron", "swift", features[0], features.slice(1, -1), features[features.length - 1], [
+  "Compile the native application and capture its process and accessibility tree in an isolated macOS runner.",
+  "Exercise the custom server sessions and all pinned wire projections with external networking disabled.",
+  "Grade observed evidence with the fixed Smithers suite. Every case must pass.",
+])
+
+// The trusted runner supplies observations, never executable candidate code.
+const target = { name: "apron-desktop" }
+const exact = Scorer.make({
+  id: "apron/evidence", version: "1", name: "observed behavior",
+  score: ({ output }) => Effect.succeed({ score: output === true ? 1 : 0 }),
+})
+
+const executor = CaseExecutor.make(item => Effect.succeed({
+    output: item.input, stepKey: item.name, latencyMs: 0, target,
+  }))
+
+export function evaluate(results: readonly { name: string; matched: boolean }[], suiteName: string = "apron-desktop-v11") {
+  return Effect.gen(function*() {
+    const suite = yield* Suite.make({
+      name: suiteName, concurrency: 1,
+      cases: results.map(row => ({ name: row.name, input: row.matched })),
+      bindings: [Binding.make({ scorer: exact, appliesTo: target })],
+    })
+    return yield* Runner.run(suite, { runId: "apron-offline", at: "2026-12-15T00:00:00.000Z" })
+  }).pipe(Effect.provide(Layer.succeed(CaseExecutor.CaseExecutor)(executor)))
+}

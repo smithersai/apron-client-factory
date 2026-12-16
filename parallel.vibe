@@ -1,0 +1,72 @@
+import * as AgentFiles from "./agent/AgentFiles.js"
+import { Action, Flow } from "@smthrs/flow"
+import { AgentAction } from "@smthrs/agent"
+import { FileSet, Node } from "@smthrs/plan"
+import { Schema } from "effect"
+
+export interface Feature {
+  name: string
+  sources: readonly string[]
+  docs: string
+  tests: string
+  implement: string
+}
+
+export function build(name: string, extension: string, contract: Feature,
+  features: readonly Feature[], integration: Feature, checks: readonly string[], integrationFiles: readonly string[] = []) {
+  const contractDoc = "docs/" + contract.name + ".md"
+  const stages = [contract, ...features, integration].map(feature => {
+    const doc = "docs/" + feature.name + ".md"
+    const test = "test/" + feature.name + "." + extension
+    const module = "src/" + feature.name + "." + extension
+    const shared = feature === contract ? [] : [contractDoc]
+    return { feature, doc, test, module, shared }
+  })
+  const modules = stages.slice(0, -1).map(stage => stage.module)
+  const outputs = [...stages.flatMap(stage => [stage.doc, stage.test, stage.module]), ...integrationFiles]
+
+  const seats = { economy: "anthropic:claude-haiku-5-5", expert: "anthropic:claude-sonnet-4-6" }
+
+  // One owner per output. The host mounts only declared inputs and the declared writable paths.
+  function author(path: string, reads: string[], prompt: string, extra: readonly string[] = []) {
+    const role = path.startsWith("docs/") ? "spec" : path.startsWith("test/") ? "test" :
+      path === modules[0] ? "contract" : path === stages[stages.length - 1].module ? "integration" : "implementation"
+    return AgentFiles.make({
+      name: name + "/" + path, reads, writes: [path, ...extra], prompt,
+      seat: AgentFiles.route(seats, role),
+      system: [extra.length ? "Write only the named outputs. Use mounted inputs. No network, Git or publishing. Return a brief summary." :
+        "Write only the named output. Use mounted inputs. No network, Git or publishing. Return a brief summary."],
+    })
+  }
+
+  const lanes = stages.map(({ feature, doc, test, module, shared }) => {
+    const docs = author(doc, shared, feature.docs + "\nSources (pinned, provided offline)\n" + feature.sources.join("\n"))
+    const contractSource = feature !== contract ? [modules[0]] : []
+    const tests = author(test, [...shared, doc, ...contractSource], feature.tests)
+    const implementation = author(module, [...shared, doc, test, ...(feature === integration ? modules : contractSource)], feature.implement, feature === integration ? integrationFiles : [])
+    const code = Node.andThen(tests.node, implementation.node)
+    return { docs, tests, implementation, code, plan: Node.andThen(docs.node, code) }
+  })
+  const gates = checks.map((check, index) => Action.make(name + "/gate/" + index, {
+    payload: { check: Schema.String },
+    tier: "sealed", success: Schema.String, error: Schema.String,
+    effects: { reads: outputs, writes: [], mode: "expected", tier: "sealed", onConflict: "serialize" },
+    fileBoundary: {
+      readSet: outputs.map(path => FileSet.Glob.make({ include: [path] })),
+      writeSet: [], boundaryMode: "hard",
+    },
+  }))
+  const first = lanes[0]
+  const last = lanes[lanes.length - 1]
+  const prepared = AgentFiles.pipeline(first, lanes.slice(1, -1), last)
+  const verify = Node.all(Object.fromEntries(gates.map((gate, i) => [gate.name, gate.call({ check: checks[i] })])))
+  const flow = Flow.make(name, {
+    payload: {}, success: Schema.Unknown,
+    error: Schema.Union([AgentAction.AgentFailure, Schema.String]),
+    effects: { reads: outputs, writes: outputs, mode: "expected", tier: "compensable", onConflict: "serialize" },
+    body: () => prepared.pipe(
+      Node.andThen(verify),
+    ),
+  })
+  return { flow, lanes, gates, checks, outputs }
+}

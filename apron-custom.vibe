@@ -1,0 +1,115 @@
+// Paired eval. The agent edits the original generation prompts before it builds a new client.
+// The example below is for reading and fixture debugging only. Never pass it to the editor.
+import { features as original } from "./apron.js"
+import { build, type Feature } from "./parallel.js"
+import { AgentAction } from "@smthrs/agent"
+import { Action, Flow } from "@smthrs/flow"
+import { Schema } from "effect"
+
+export const assignment = "Rewrite the supplied Swift generation prompts into a Rust macOS triage client. Keep all ten feature names, sources and Apron v11 behaviors. Change contracts, rooms, composer and integration across docs, tests and implementation. Replace the sidebar-first workflow with one unread inbox across rooms. Require J/K navigation, R to reply in context, Escape to restore selection, D to resolve locally and restart persistence. Specify a native AppKit window, Cargo.toml and offline tests. Return only the edited JSON array. Do not generate code yet."
+
+export const Edit = Action.make("ApronCustom/EditPrompts", {
+  payload: { original: Schema.String }, success: Schema.String, error: AgentAction.AgentFailure,
+  tier: "compensable",
+  effects: { reads: [], writes: [], tier: "compensable", mode: "expected", onConflict: "serialize" },
+  fileBoundary: { readSet: [], writeSet: [], boundaryMode: "hard" },
+})
+export const editPrompt = (input: string) => assignment + "\n" + input
+export const editor = AgentAction.implement(Edit, {
+  seat: "anthropic:claude-sonnet-4-5",
+  system: ["Edit prompts only. No filesystem, network or tools. Return JSON without Markdown."],
+  prompt: ({ original }) => editPrompt(original),
+})
+export const rewrite = Flow.make("ApronCustom/Rewrite", {
+  payload: {}, success: Schema.String, error: AgentAction.AgentFailure,
+  effects: { reads: [], writes: [], tier: "compensable", mode: "expected", onConflict: "serialize" },
+  body: () => Edit.call({ original: JSON.stringify(original) }),
+})
+
+// The host validates the edit receipt and passes the parsed agent output here.
+// The Rust workspace starts empty. Only the integration author owns the manifest.
+export function generate(revised: readonly Feature[]) {
+  return build("ApronCustom", "rs", revised[0], revised.slice(1, -1), revised[revised.length - 1], [
+    "Build the offline Cargo project and verify the launched native binary matches rustc output.",
+    "Run all 41 shared desktop and Apron v11 checks against this client.",
+    "From the keyboard, triage two rooms and prove that replies and local state stay isolated.",
+  ], ["Cargo.toml"])
+}
+
+// Illustrative rewrite for the viewer. A scored run must supply its own edits.
+const source = "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/"
+
+export const features: Feature[] = [
+  {
+    name: "contracts",
+    sources: [source + "PROTOCOL.md#36-core-conformance-checklist", source + "tests/fixtures/wire/README.md"],
+    docs: "Design a Rust native macOS client with one keyboard-first unread inbox across rooms. Define traits for the peer, ordered snapshots, Keychain and AppKit accessibility.",
+    tests: "Compile Rust consumers with fake time and a scripted peer. Give two servers the same title and message ID. Ensure that inbox identity, unread markers, drafts, credentials and focus remain isolated. No live connections.",
+    implement: "Define Rust domain types, typed events, injected adapters and a server-scoped store. Keep the reducer independent of AppKit."
+  },
+  {
+    name: "transport",
+    sources: [source + "PROTOCOL.md#1-transport--framing", source + "tests/fixtures/wire/session/request-errors.json"],
+    docs: "Document the WebSocket text envelope, opaque string request IDs, reply correlation and the distinction between retry and a new operation.",
+    tests: "Before the first server frame send nothing. Accept extra keys and unknown notifications. Resolve replies B then A with distinct IDs. Retry identical params with the same ID after disconnect, assign a new ID after editing. Surface -32002 and respect retry_after. Reject malformed frames without dropping drafts.",
+    implement: "Build a cancellable JSON WebSocket transport with a pending-request table, bounded decoding, typed errors and injected time."
+  },
+  {
+    name: "accounts",
+    sources: [source + "PROTOCOL.md#32-authentication", source + "tests/fixtures/wire/session/auth-barrier.json", source + "tests/fixtures/wire/session/sign-in.json"],
+    docs: "Describe guest and token sign-in when advertised, the auth barrier, server replacement and explicit sign-out.",
+    tests: "Select guest Ada on a server offering guest. Send exactly one auth request. Never submit a room request before result.you. On reconnect authenticate again. On denial show a recoverable error. Remove token capability and prove the account secret never crosses into another connection, preferences or logs.",
+    implement: "Implement add, switch, reconnect and forget server flows with native forms and Keychain storage. Warn on version mismatch and retain usable core functions."
+  },
+  {
+    name: "rooms",
+    sources: [source + "PROTOCOL.md#42-rooms", source + "tests/fixtures/wire/session/rooms.json", source + "tests/fixtures/wire/session/membership.json"],
+    docs: "Collect unread messages from every joined room in one inbox. Move with J/K, reply with R and resolve locally with D. Keep the selected message stable as new items arrive.",
+    tests: "Show ops/101 then dev/102 by arrival. Press J, K, J and expect dev, ops, dev. Insert ops/103 without shifting focus. D hides dev/102 without a wire write. Restart and keep only ops/101 and ops/103. Keep room join, leave, threads and members. Fall back to the default room on core-only servers.",
+    implement: "Build the native inbox, room picker and membership actions. Store local resolved IDs per server. Restore selection by ID. Keep navigation shortcuts out of text fields."
+  },
+  {
+    name: "timeline",
+    sources: [source + "PROTOCOL.md#23-records-and-replay", source + "tests/fixtures/wire/replay/11-numeric-ordering.json", source + "tests/fixtures/wire/replay/12-room-moves.json"],
+    docs: "Define a single reducer for live, history and embedded records, with numeric ordering and complete snapshots.",
+    tests: "Replay each fixture with and without the jsonrpc key. For message 2 apply log 10 then 9. Keep ten, sort IDs 2, 12, 100 numerically. Remove omitted fields on replacement. Moving a message must remove the source-room copy. Compare intermediate projections as well as final rooms.",
+    implement: "Index immutable snapshots by server and message ID. Publish stable ordered, virtualized rows without losing scroll position."
+  },
+  {
+    name: "composer",
+    sources: [source + "PROTOCOL.md#35-messages", source + "tests/fixtures/wire/session/core-session.json", source + "tests/fixtures/wire/session/message-saves.json"],
+    docs: "Use R to reply to the selected inbox row. Escape returns to the same row with the draft intact. Keep the full standalone composer.",
+    tests: "On dev/102 press R, type jkd and Escape. Keep dev/102 selected and restore jkd on R. Return sends once to dev with bare reply_to for 102. Shift-Return inserts a newline. Cover both delivery orders, failed sends, references, mentions and drafts scoped to the target.",
+    implement: "Implement a Rust composer and inline reply panel with native focus routing, retry, draft storage and optimistic delivery reconciliation."
+  },
+  {
+    name: "recovery",
+    sources: [source + "PROTOCOL.md#435-replay-and-recovery", source + "tests/fixtures/wire/session/reconnect-history.json", source + "tests/fixtures/wire/session/history-boundaries.json"],
+    docs: "Specify per-room checkpoints, inclusive bounds, buffered live updates and retention gaps.",
+    tests: "From C=9 to H=13 request after 10 and before 13. Buffer live 15 while pages arrive, discard duplicates at or below H, and advance only when more is false. If the lower bound skips required records, clear only that room. Interrupt recovery and verify the prior checkpoint survives.",
+    implement: "Build history paging and offline restart with a transactional local cache and per-room gap recovery."
+  },
+  {
+    name: "mutations",
+    sources: [source + "PROTOCOL.md#44-edit", source + "PROTOCOL.md#47-reactions", source + "tests/fixtures/wire/replay/05-tombstone.json", source + "tests/fixtures/wire/replay/14-reactions.json"],
+    docs: "Specify advertised edit, delete and reaction capabilities. Distinguish an edit from a new post.",
+    tests: "Edit through message with the original message_id. Delete, then replay stale and equal-log content. The tombstone wins and hides reactions. Replace only the sender's complete emoji set, collapse duplicates, and clear it with []. Reject a denied edit without losing the last confirmed version.",
+    implement: "Add native contextual actions, confirmation and reaction picker with capability-aware requests and snapshot reconciliation."
+  },
+  {
+    name: "presentation",
+    sources: [source + "PROTOCOL.md#331-user-objects", source + "PROTOCOL.md#352-rendering", source + "tests/fixtures/wire/replay/18-user-id-forms.json"],
+    docs: "Define accessible author labels, safe rendering, embed fallbacks, status and activity indicators.",
+    tests: "Two users named Ada must render with distinct IDs. A partial user update keeps other fields. Disable raw HTML in CommonMark and do not auto-fetch a remote embed. Show an unsupported embed card. Remove activity controls and stale presence on capability loss. Test long Unicode text and keyboard-only focus at narrow width.",
+    implement: "Build native message views and member details with accessible labels, safe attributed text, explicit link handling and optional presence."
+  },
+  {
+    name: "integration",
+    sources: [source + "PROTOCOL.md", source + "DEVELOPMENT.md", source + "tests/conformance/conform_client.py"],
+    docs: "Document the native Rust app, offline Cargo build, custom server setup, keyboard map and Apron v11 support.",
+    tests: "Run cargo test and build offline. Launch the native macOS executable. From accessibility controls sign in, triage two rooms, send, edit, react, reconnect, restart and sign out. Record process, frames and projections. Reject any web shell, external traffic or duplicate delivery.",
+    implement: "Write Cargo.toml with src/integration.rs as its binary. Link all Rust modules and test targets. Connect the AppKit event loop, settings, server picker and inbox shortcuts. Include offline build instructions."
+  },
+]
+
+export const preview = generate(features)

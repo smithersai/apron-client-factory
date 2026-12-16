@@ -1,0 +1,4 @@
+interface:
+  display_name: "Configure Apron"
+  short_description: "Generate and verify native Apron chat clients"
+  default_prompt: "Use $configure-apron to customize and build a local Apron client for my team."

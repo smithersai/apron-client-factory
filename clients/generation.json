@@ -1,0 +1,341 @@
+{
+  "model": [
+    "claude-haiku-5-5"
+  ],
+  "calls": 64,
+  "timedOutOrUnknown": [
+    "rust-src-composer.rs.json",
+    "swift-src-integration.swift.json"
+  ],
+  "reportedUSD": 0.30584681999999996,
+  "edit": {
+    "startedAt": 1797389836765,
+    "completedAt": 1797389865620,
+    "editSha256": "05dc63b0d1ece532f7454b6de3d6dae1c540a310c9818e94c7b514805f65bf74",
+    "revised": [
+      {
+        "name": "contracts",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#36-core-conformance-checklist",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/README.md"
+        ],
+        "docs": "Define the Rust crate boundaries for a standalone macOS triage client built on AppKit. Publish typed contracts for a frame transport, room projections, a protected account store and a desktop controller. Describe offline fixture injection and stable accessibility identifiers for every control that the inbox, composer and window expose.",
+        "tests": "Compile consumer crates against mock neighbors. Launch a minimal guest server and a capability-rich server that share an identical title. Verify that account, draft, room and message keys stay scoped by normalized server address. Run everything offline with no browser, live endpoint or stored credential.",
+        "implement": "Declare shared Rust types in a dependency-light core crate. Provide injectable traits for clocks, storage and transport. Hold each server's state in its own isolated container so that no transport code depends on AppKit."
+      },
+      {
+        "name": "transport",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#1-transport--framing",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/request-errors.json"
+        ],
+        "docs": "Document the WebSocket text envelope, opaque string request IDs, reply correlation and the distinction between retry and a new operation.",
+        "tests": "Before the first server frame send nothing. Accept extra keys and unknown notifications. Resolve replies B then A with distinct IDs. Retry identical params with the same ID after disconnect, assign a new ID after editing. Surface -32002 and respect retry_after. Reject malformed frames without dropping drafts.",
+        "implement": "Build a cancellable JSON WebSocket transport in Rust with a pending-request table, bounded decoding, typed errors and injected time."
+      },
+      {
+        "name": "accounts",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#32-authentication",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/auth-barrier.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/sign-in.json"
+        ],
+        "docs": "Describe guest and token sign-in when advertised, the auth barrier, server replacement and explicit sign-out.",
+        "tests": "Select guest Ada on a server offering guest. Send exactly one auth request. Never submit a room request before result.you. On reconnect authenticate again. On denial show a recoverable error. Remove token capability and prove the account secret never crosses into another connection, preferences or logs.",
+        "implement": "Implement add, switch, reconnect and forget server flows with native AppKit forms and Keychain storage. Warn on version mismatch and retain usable core functions."
+      },
+      {
+        "name": "rooms",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#42-rooms",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/rooms.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/membership.json"
+        ],
+        "docs": "Replace the sidebar-first layout with one unread inbox that gathers unread items from every joined room into a single ordered list. Press J to move down and K to move up. Press R to reply in the originating room context. Press Escape to restore the previous selection after a dismissed action. Press D to resolve an item locally, and keep that resolution through an app restart. Describe thread display, member lists and the fallback when the rooms capability is absent, where a default general room appears by identifier.",
+        "tests": "On a core-only server, send requests without a room identifier, learn general from broadcasts and show it by identifier. With rooms enabled, list joined rooms, join a second room and leave it. Update titles and membership without creating duplicate entries. Replace capabilities with an empty list, keep visible content and remove unsupported controls. Verify that J and K traverse the inbox in order, Escape restores the prior selection and D resolves an item that stays resolved after a simulated relaunch.",
+        "implement": "Connect the inbox model to room records using Rust collections keyed by server and room identifier. Gather unread counts into one ordered sequence sorted by activity time. Keep drafts and unread state separate for each room, and persist local resolution flags in the offline store so they survive restarts."
+      },
+      {
+        "name": "timeline",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#23-records-and-replay",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/replay/11-numeric-ordering.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/replay/12-room-moves.json"
+        ],
+        "docs": "Define a single reducer for live, history and embedded records, with numeric ordering and complete snapshots.",
+        "tests": "Replay each fixture with and without the jsonrpc key. For message 2 apply log 10 then 9. Keep ten, sort IDs 2, 12, 100 numerically. Remove omitted fields on replacement. Moving a message must remove the source-room copy. Compare intermediate projections as well as final rooms.",
+        "implement": "Index immutable snapshots by server and message ID. Publish stable ordered, virtualized rows without losing scroll position."
+      },
+      {
+        "name": "composer",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#35-messages",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/core-session.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/message-saves.json"
+        ],
+        "docs": "Explain plain text entry, reply targets, mention handling, send status and the draft lifecycle. Pressing Return sends the message while Shift-Return inserts a line break. Pressing R on a focused inbox item opens a reply bound to its source room and shows a preview of the parent message. Pressing Escape cancels the reply, restores the previous inbox selection and keeps the typed draft. Server delivery remains authoritative.",
+        "tests": "Send a greeting with Return. Shift-Return inserts a newline. Deliver the broadcast before the correlated result, then in reverse order. Both paths leave exactly one message and no pending entry. Simulate a rejection and keep the editable text intact. Reopen a room and confirm its unsent draft returns. Press R then Escape and confirm the earlier inbox row is selected again. Resolve a reference without inventing an author.",
+        "implement": "Build an accessible AppKit text view with a reply preview bar. Reconcile optimistic sends with server confirmations using identifiers. Show failures visibly and provide an explicit retry action. Route R and Escape through the window responder chain so key handling stays native."
+      },
+      {
+        "name": "recovery",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#435-replay-and-recovery",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/reconnect-history.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/session/history-boundaries.json"
+        ],
+        "docs": "Specify per-room checkpoints, inclusive bounds, buffered live updates and retention gaps.",
+        "tests": "From C=9 to H=13 request after 10 and before 13. Buffer live 15 while pages arrive, discard duplicates at or below H, and advance only when more is false. If the lower bound skips required records, clear only that room. Interrupt recovery and verify the prior checkpoint survives.",
+        "implement": "Build history paging and offline restart with a transactional local cache in Rust and per-room gap recovery."
+      },
+      {
+        "name": "mutations",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#44-edit",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#47-reactions",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/replay/05-tombstone.json",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/replay/14-reactions.json"
+        ],
+        "docs": "Specify advertised edit, delete and reaction capabilities. Distinguish an edit from a new post.",
+        "tests": "Edit through message with the original message_id. Delete, then replay stale and equal-log content. The tombstone wins and hides reactions. Replace only the sender's complete emoji set, collapse duplicates, and clear it with []. Reject a denied edit without losing the last confirmed version.",
+        "implement": "Add native contextual actions, confirmation and reaction picker with capability-aware requests and snapshot reconciliation."
+      },
+      {
+        "name": "presentation",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#331-user-objects",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md#352-rendering",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/fixtures/wire/replay/18-user-id-forms.json"
+        ],
+        "docs": "Define accessible author labels, safe rendering, embed fallbacks, status and activity indicators.",
+        "tests": "Two users named Ada must render with distinct IDs. A partial user update keeps other fields. Disable raw HTML in CommonMark and do not auto-fetch a remote embed. Show an unsupported embed card. Remove activity controls and stale presence on capability loss. Test long Unicode text and keyboard-only focus at narrow width.",
+        "implement": "Build native AppKit message views and member details with accessible labels, safe attributed text, explicit link handling and optional presence."
+      },
+      {
+        "name": "integration",
+        "sources": [
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/PROTOCOL.md",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/DEVELOPMENT.md",
+          "https://github.com/shazow/apron/blob/528b570efebcefe241834f6a073476a254aa61f6/tests/conformance/conform_client.py"
+        ],
+        "docs": "Document a reproducible macOS build driven by Cargo.toml and a native AppKit window, an offline launch against local fixtures, custom server setup and the supported v11 capability matrix. List each crate dependency and pin versions in the lockfile. Explain how J, K, R, Escape and D map to window commands in the inbox.",
+        "tests": "Build every Rust crate into a launchable application bundle. Drive native accessibility controls through add server, sign in, inbox navigation, reply, send, edit, react, reconnect and sign out. Capture the running process, linked frameworks, window controls, wire traffic and projections. Deny all external network traffic. A web shell, a headless mock, a lost draft or a duplicate delivery fails the run.",
+        "implement": "Set up the AppKit application entrypoint in Rust using Objective-C bindings. Define the main window, keyboard commands for J, K, R, Escape and D, a connection status bar and a settings panel. Ship build and test instructions that call cargo build, cargo test and the bundle script, all running offline."
+      }
+    ]
+  },
+  "swift": {
+    "startedAt": 1797390281111,
+    "completedAt": 1797390374653,
+    "initialFiles": [],
+    "revisedSha256": null,
+    "actions": {
+      "Apron/docs/contracts.md": "08415a0e12b7b76ff761292a5a73cbbad2258ced9008f1f300ff02b15020b0ab",
+      "Apron/test/contracts.swift": "4c21d7377d4903997520ba20245936eecf0279b321f6440b91868753b4c1acfe",
+      "Apron/docs/transport.md": "472de698777b6d2af82f4187e3005f9691bd78007f23b2a387af6f78ccd12e71",
+      "Apron/docs/accounts.md": "fcb7061817be85ebe6a56a76032ef99b2e6268dc351f2830d222ce9f6cb71f39",
+      "Apron/docs/rooms.md": "e3e379a0720e1478e64c8c9d8afdbf8453b35b39b5d66af9cf9e1269dc582e2a",
+      "Apron/docs/timeline.md": "a8ff6c72d048ffbed002277d2d776322fd09dfbc4bfeea94e3e98e0162c39e93",
+      "Apron/docs/composer.md": "ac0852e307c40b5e8c2707ef664d23baef8f8fda5c2441babaaa2aa04a9215ec",
+      "Apron/docs/mutations.md": "21dc181f3795b0ef02d901a2521e2b6534bec5cc988b09e2e97072b17016fba5",
+      "Apron/docs/recovery.md": "6df598eaf1e8d19b74fb8faa28fc68d4eceb252a0cfeb666b184908a402c1838",
+      "Apron/docs/presentation.md": "4447bec3867c399e54bd99565fb0153fef717ce3e9aab6e63f70e12624bbd918",
+      "Apron/docs/integration.md": "c0b504e6f08949163ca9560b128f0e8e8fd438438ba0c3811678da9117d9b136",
+      "Apron/src/contracts.swift": "e5b1d46426bbc2c237575e0430407381033e247491c476480e3127ecd253bf4b",
+      "Apron/test/transport.swift": "a86a024c3ff77d18984aa6ae83bd32c0afe3c98450ef7aa43d991f5f5d923b7c",
+      "Apron/test/accounts.swift": "3b85475ebaddee60e015dfc9202091de49ee9e4f50c1efdfd800d304f05adf86",
+      "Apron/test/rooms.swift": "e65bbdb56dbe551b93b6f4f8614bb3383548a6b46cb15492fb800550f54e207d",
+      "Apron/test/composer.swift": "74e58443a71cfd94b2c62355ffe5c908dd188abadda38651938858b24bed4f54",
+      "Apron/test/timeline.swift": "7e8f4b8ae66de6936b706f3ce039f549270c90775413994132faa995afe20c0d",
+      "Apron/test/mutations.swift": "a857fe5e42cf08e16aa08d798c850bbc1506a6a070654771660f25c12601fabc",
+      "Apron/test/recovery.swift": "d283e7ef8fdeb26395bca390ab9df281cf53fbd877adafb7f54d64a5a5da6984",
+      "Apron/test/presentation.swift": "a74cfe020b8d90477a07169573b9698031d1aa5e0e83ac7cc298b4a24ba9e283",
+      "Apron/test/integration.swift": "1c0440591dc6839cb379159b00c93397d2031a857a79816b3e8ce5219d292338",
+      "Apron/src/transport.swift": "7317c92fe07a84f832e4fc6007b0d5c43b96c378479f92ed1b9bbdeed123e459",
+      "Apron/src/accounts.swift": "ba740789ca29d2f2c8a7b5f2568395e9df265fa28e5d3ac5ef84a7581744bff6",
+      "Apron/src/rooms.swift": "2bfed49c73c06c3ca638c478d2861802ca79c1a78179ab75e650abdf0828c5f2",
+      "Apron/src/composer.swift": "415e1ada47c14c75b1a99d69aa6efbd7fd07f8f31e5d37c2e3c37971a73cacaa",
+      "Apron/src/timeline.swift": "98db4d7afeee838a102d5889e0cacc464372923119150ae377fd8f12cb61d60f",
+      "Apron/src/mutations.swift": "f0a531329d10548bb05c32cd47961d0d308c647ca180ae88e09fe01c368c4d1f",
+      "Apron/src/recovery.swift": "e7e956eae8730291a36e2ea7f99172301afbcd884ac45504a8262f393468c823",
+      "Apron/src/presentation.swift": "aec365663825040ded3359a66f1520c01ecfd84dcea3e282c0e05cf97afba5e0",
+      "Apron/src/integration.swift": "93093b5ba985fdc09c27d5a389a452424cb94405f1750ca4513e8d20c71563a9"
+    },
+    "deferredGates": [
+      "Compile the native application and capture its process and accessibility tree in an isolated macOS runner.",
+      "Exercise the custom server sessions and all pinned wire projections with external networking disabled.",
+      "Grade observed evidence with the fixed Smithers suite. Every case must pass."
+    ],
+    "workspace": "swift-1797390281111",
+    "generated": {
+      "docs/contracts.md": "857dc659d32850f21abc537cb22d79d36936118c526a0d46f3323b69a4497aea",
+      "test/contracts.swift": "ddfe9e624e5b834bf7607eea06099e84d89670b0f571a22138f9cd650ed84b43",
+      "docs/transport.md": "1501cb01ac1927d479962cc082e53201432fc95740eeae10aaa57ff4e9943ff3",
+      "docs/accounts.md": "1330355f13b0bfe9a92fb984b460da1c5807c0f04a735561ffbfd4bb8abed7d9",
+      "docs/rooms.md": "03dc5de64817c4b0edf1fa8f88cbce6aed7c6de87498db1a70e56b3a1cce8e6c",
+      "docs/timeline.md": "aa6c02461f5ab00c9ec35a13d84012a5a4305e2e230af3684b1f85686d02a70b",
+      "docs/composer.md": "ad7d433d7c3a8d1298943d1a98b21739834be1876699b95c170123c0c98d29e2",
+      "docs/mutations.md": "ce0ae8647f7dc972b6d01802a0209835614709a2fae8f8d626cf5168a968ad56",
+      "docs/recovery.md": "719fa0f11d5233ac898b9fb8a6897a379b2175dafe9dbc576c664323a057c195",
+      "docs/presentation.md": "d6889da80fa191097d0f306e00d4b3ad4a07f60d3d265994fb1af619f1985068",
+      "docs/integration.md": "15381c0ad5da17223ab5809b61e993504b432aa47a7bfcd16d78a11e2281441e",
+      "src/contracts.swift": "c1ce076c5f1c3f65fe7c3ea3f86316589051b757df7af9bbb4ba7d0a79e921a7",
+      "test/transport.swift": "6735ed974f564ea45709cfe93720fe725bdb92b4d07472094034b206210a61a1",
+      "test/accounts.swift": "cda4461232d2d80663152cc0868baa5ec94b685939fc374dab15008f8d521114",
+      "test/rooms.swift": "9dc587770a4d43913ef1f33ad28277c7ea516fa23979bf1586127df47ebbe59e",
+      "test/composer.swift": "7a1d0d1e5d48872db97c6bbdb3f1ac758cbd812af13c4d8b2f1c1cae297e682a",
+      "test/timeline.swift": "337c177f34b807593dbce76750ba166b685130d862b137ff63f0d0e585abaa52",
+      "test/mutations.swift": "62b9bebf63ad5ec71ec7fc6b3c717d6036781c66df6c81aa91a8a77a22b1f012",
+      "test/recovery.swift": "e57efb38b508c9bbee94a2e053aaf6a74ce906b46548e464deea544bd0fc4255",
+      "test/presentation.swift": "51e8f9752a654b061bb8e7b60f08af2568b123c7ce60486cd65752e97a78a27b",
+      "test/integration.swift": "24d5e987408c456213f63f61edd9b14fa49822d5647293cdd87cb4837c0dfb60",
+      "src/transport.swift": "865bc42ae5a2941cb43241e888281002d429fcea21864e20bcf0ba7305de9706",
+      "src/accounts.swift": "54c8ac3d9b0419a5c3548266d4a9af88eecc94edaf9477ce9de83cedd9ef9fab",
+      "src/rooms.swift": "da0182cde357d363963bfd15723075f769e5354143e36d709a884bcde310b348",
+      "src/composer.swift": "e93f6405ade5983331f779596e681c4259392464b205c3b530fa63adfe363242",
+      "src/timeline.swift": "7b4161a0d154ea664a8dc6d9edb15137043a3202f88b3241cb0cad6556d0f847",
+      "src/mutations.swift": "4077d28ad337810af7a6558c7515333b54fa329bf91a96306bc7aab7d9a4b2b2",
+      "src/recovery.swift": "1e68901db81e740b250affbdb9f00397126319ff7b7c049bdbda711a4117f799",
+      "src/presentation.swift": "2c749d438f367393aa4292ae18d30123c933fc4c4417b85a088b142e8e9cb60a",
+      "src/integration.swift": "f21d8b2f8a90c849dd8d9c43e6dc016f5dfdfd1f690a84039bb0700911daf458"
+    },
+    "reused": [
+      "docs/contracts.md",
+      "test/contracts.swift",
+      "docs/transport.md",
+      "docs/accounts.md",
+      "docs/rooms.md",
+      "docs/timeline.md",
+      "docs/composer.md",
+      "docs/mutations.md",
+      "docs/recovery.md",
+      "docs/presentation.md",
+      "docs/integration.md",
+      "src/contracts.swift",
+      "test/transport.swift",
+      "test/accounts.swift",
+      "test/rooms.swift",
+      "test/composer.swift",
+      "test/timeline.swift",
+      "test/mutations.swift",
+      "test/recovery.swift",
+      "test/presentation.swift",
+      "test/integration.swift",
+      "src/transport.swift",
+      "src/accounts.swift",
+      "src/rooms.swift",
+      "src/composer.swift",
+      "src/timeline.swift",
+      "src/mutations.swift",
+      "src/recovery.swift",
+      "src/presentation.swift"
+    ]
+  },
+  "rust": {
+    "startedAt": 1797390213413,
+    "completedAt": 1797390558302,
+    "initialFiles": [],
+    "revisedSha256": "7c28db022bb4a8af97c65a04f9dbd7d8591a53c34cbee17730f7737e6f3990d0",
+    "actions": {
+      "ApronCustom/docs/contracts.md": "752299118c8ceb57d0cb69b6c57ffe5d3092b76baaf9886a4f4b8deb6230e2c9",
+      "ApronCustom/test/contracts.rs": "02994a1cd7690d1c4e7c840d1164250d80a0d32cd774c39b1dca8eea9b7ac6eb",
+      "ApronCustom/docs/transport.md": "472de698777b6d2af82f4187e3005f9691bd78007f23b2a387af6f78ccd12e71",
+      "ApronCustom/docs/accounts.md": "fcb7061817be85ebe6a56a76032ef99b2e6268dc351f2830d222ce9f6cb71f39",
+      "ApronCustom/docs/rooms.md": "d8ddb2cea96c6b9e0c76ed7a30c0f1171ad30573ed1069acfbbca13f7c8e5243",
+      "ApronCustom/docs/timeline.md": "a8ff6c72d048ffbed002277d2d776322fd09dfbc4bfeea94e3e98e0162c39e93",
+      "ApronCustom/docs/composer.md": "afc91b6bcef02e9ee03298c2b735d01a925952c82096fde35b493bfae318a2ee",
+      "ApronCustom/docs/recovery.md": "6df598eaf1e8d19b74fb8faa28fc68d4eceb252a0cfeb666b184908a402c1838",
+      "ApronCustom/docs/mutations.md": "21dc181f3795b0ef02d901a2521e2b6534bec5cc988b09e2e97072b17016fba5",
+      "ApronCustom/docs/presentation.md": "4447bec3867c399e54bd99565fb0153fef717ce3e9aab6e63f70e12624bbd918",
+      "ApronCustom/docs/integration.md": "286e612f7acded75c9a3486c906a26ac68e1f74c8c1165d2482649322ef7e586",
+      "ApronCustom/src/contracts.rs": "343b1ae57e4b39015534248dc63384b496ccc1dcd265b64ef38fb3f00bc77926",
+      "ApronCustom/test/transport.rs": "a86a024c3ff77d18984aa6ae83bd32c0afe3c98450ef7aa43d991f5f5d923b7c",
+      "ApronCustom/test/accounts.rs": "3b85475ebaddee60e015dfc9202091de49ee9e4f50c1efdfd800d304f05adf86",
+      "ApronCustom/test/rooms.rs": "f2f11bb9e1f0da3d7e6aa185b1f54c61bec750935bd45e19daf1be250bf1d619",
+      "ApronCustom/test/timeline.rs": "7e8f4b8ae66de6936b706f3ce039f549270c90775413994132faa995afe20c0d",
+      "ApronCustom/test/composer.rs": "40d7ea6d8fc39cef02fba3492631f6992778ac4b83de9bc9d6d7bf2d8cbc2080",
+      "ApronCustom/test/recovery.rs": "d283e7ef8fdeb26395bca390ab9df281cf53fbd877adafb7f54d64a5a5da6984",
+      "ApronCustom/test/mutations.rs": "a857fe5e42cf08e16aa08d798c850bbc1506a6a070654771660f25c12601fabc",
+      "ApronCustom/test/presentation.rs": "a74cfe020b8d90477a07169573b9698031d1aa5e0e83ac7cc298b4a24ba9e283",
+      "ApronCustom/test/integration.rs": "ce8502d67b678c692ea03de5614d3d1a4e69e6c399c5ba580c4d6ea813106963",
+      "ApronCustom/src/transport.rs": "c2ab826a6a1835e92c9d2cebe047f40f7ccb9a96d9c87b966d50fb5a61b353ff",
+      "ApronCustom/src/accounts.rs": "a84cdb16891d85738df839f1081961d271c376a3cb636486a9ca8bb5dadb0504",
+      "ApronCustom/src/rooms.rs": "608a54e28bf837b58aa6ffe6c46e4449831f30747ed6b8a938664ec51b6d7636",
+      "ApronCustom/src/timeline.rs": "98db4d7afeee838a102d5889e0cacc464372923119150ae377fd8f12cb61d60f",
+      "ApronCustom/src/recovery.rs": "8b349ed684e0ad25df51a4cf32f5f975f8a240bccff5e322bb5fc915c14ce400",
+      "ApronCustom/src/mutations.rs": "f0a531329d10548bb05c32cd47961d0d308c647ca180ae88e09fe01c368c4d1f",
+      "ApronCustom/src/presentation.rs": "f64dd49ff8c8a4f0b4ff270259b41e1562ee8cb92f964448a571047ebc92075a",
+      "ApronCustom/src/composer.rs": "73a82f9e92ded4471ab5811d7e89a110b2dc9c351f09fedb35e8047d1a1a96a1",
+      "ApronCustom/src/integration.rs": "dd2e3323e08568da60d44c9afa773a26d7ee3709071c8235a4451f1e068e0c30"
+    },
+    "deferredGates": [
+      "Build the offline Cargo project and verify the launched native binary matches rustc output.",
+      "Run all 41 shared desktop and Apron v11 checks against this client.",
+      "From the keyboard, triage two rooms and prove that replies and local state stay isolated."
+    ],
+    "workspace": "rust-1797390213413",
+    "generated": {
+      "docs/contracts.md": "08e68b255557bbf7118c9c774e3b07495be15861a516a215d885a98e9cd6e9d1",
+      "test/contracts.rs": "19a482a9655e89485d8d600a4852ce6f17030e05b5cf9ba430b20dcc358e0781",
+      "docs/transport.md": "bbe7386e03771b56547e289b6d644e48aa1c50552d7278383ebc0e11960d66ce",
+      "docs/accounts.md": "10f477f274d6661afeb37efb1d5550700fa98def488b9b0222e862eb6384062b",
+      "docs/rooms.md": "a0f0f9ab6b399b7e02c64e7ba337c0ffd2540ad74a01d74c6801b599d8b022f1",
+      "docs/timeline.md": "367dd5a02c3b85053be2d25758596e304fa5ef811c9974f0480e7a5801457da5",
+      "docs/composer.md": "7cb3ac3533c58edf05eaa75742f2c7bccd17d5c9c09700176120e1101e1f708d",
+      "docs/recovery.md": "02c01e3e38be93f1c150b423c89a5a377b77252b57b673f543c111191b07a796",
+      "docs/mutations.md": "aa87925b38407a11efe055cf351ffc789f589832b3cba299b71dcf25cb7d63f9",
+      "docs/presentation.md": "9f48f7d32da704a7f664df73b0cd0788ddecd0b5045118dcf3bd40fadaf10e61",
+      "docs/integration.md": "9cec0aed85317ff4360da7e83c6bdb8d62edb3cd1a90c5be065067a803ff8584",
+      "src/contracts.rs": "5ef2522df7d8a31efbb96c4fce41809c0fc14cfb137f53f1e9ad7e91ee271999",
+      "test/transport.rs": "38a6464dd2a94b6a38e6a0d0bad0e4ce0f1c759a50e78f5fe5ef3c7cd61ac98f",
+      "test/accounts.rs": "28236e0e8aaf073d215f601736f12eca8212b4ab43c79b6712725e18392a03ec",
+      "test/rooms.rs": "aec021dcc897451c9b01ac4252e3bff6f6857b17a398a1978fd39077b2d2c81b",
+      "test/timeline.rs": "a39e9e60e7c657d417979a56defb8b6673b4dbfdddcfc1831d59d9be188d2026",
+      "test/composer.rs": "b759d450004016fef2ddc4446efb03fc16f5cf7dc207d7395c12a6c5282b042a",
+      "test/recovery.rs": "2086bd11db90b72779951a92909edcd17363f8475baa38f59a9b2e3474076d53",
+      "test/mutations.rs": "6b8a8885faf2a59b9d0d27a3f718c4680361ed868e17ead569bb72b4d61e3def",
+      "test/presentation.rs": "5ef861ac95b673ce7aa294184347810794e000f67bd6dab3c6b037003b3df674",
+      "test/integration.rs": "2c8e488beeef7c3084388740a0928e8bff49b77b971003a3e4d252864230f55f",
+      "src/transport.rs": "66eae74131dec492031b8d3c06b8336765ea6cd004a3336bc0d1021a503c424f",
+      "src/accounts.rs": "4d40d44e083b6018be2b145ee0e644882a508c298dff89664c835651050109be",
+      "src/rooms.rs": "e9151ad9fb3f9c0da6a64db8e5dc141a0dc1ddbf28052db298cf1bcc89f994d8",
+      "src/timeline.rs": "16db4f76eae507f999c5bedea79dfb17271ac61708f9d62a524de966ba9fbfcc",
+      "src/recovery.rs": "a01bba00c427903f2c8bc5c7c944a9d9dc20099bde32403d5b1830e83802f2b3",
+      "src/mutations.rs": "616bae24b5b8a68b56630f916d13e39ba07aedae0c387dc5874652264fd28ee2",
+      "src/presentation.rs": "ff83a3c2d5b48c1a3f7e89aa0b8731c3e21c47a32fa1885a6285777ec119e15e",
+      "src/composer.rs": "04ee39ba7a440203049b931985cbdcfd65a3d0102f516affd1a1c9100824d5f4",
+      "src/integration.rs": "3c89a2fcb3cf4135f9de794677f25be2987de39c611ecbc58abdcb2a775e4793",
+      "Cargo.toml": "a4c7b8f5d0ec29c0e25da7915c90edc6fc22906b0f1dc708dfb70d71f9680b5f"
+    },
+    "reused": [
+      "docs/contracts.md",
+      "test/contracts.rs",
+      "docs/transport.md",
+      "docs/accounts.md",
+      "docs/rooms.md",
+      "docs/timeline.md",
+      "docs/composer.md",
+      "docs/recovery.md",
+      "docs/mutations.md",
+      "docs/presentation.md",
+      "docs/integration.md",
+      "src/contracts.rs",
+      "test/transport.rs",
+      "test/accounts.rs",
+      "test/rooms.rs",
+      "test/timeline.rs",
+      "test/composer.rs",
+      "test/recovery.rs",
+      "test/mutations.rs",
+      "test/presentation.rs",
+      "test/integration.rs",
+      "src/transport.rs",
+      "src/accounts.rs",
+      "src/rooms.rs",
+      "src/timeline.rs",
+      "src/recovery.rs",
+      "src/mutations.rs",
+      "src/presentation.rs"
+    ]
+  }
+}

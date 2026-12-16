@@ -1,0 +1,14 @@
+{
+  "Harbor": {
+    "prompt": "I run a book club. Call my filter Reading. Show messages about either book or chapter. Draft a single short sentence saying I will add this to my reading list.",
+    "include": ["I finished the BOOK", "Which chapter should we read next?"],
+    "exclude": ["Could someone investigate this incident?", "coffee at six"],
+    "draftIncludes": "read"
+  },
+  "Relay": {
+    "prompt": "I run on-call support. Call my filter On Call. Flag messages containing incident or outage. Draft a short reply saying I am investigating and will share an update.",
+    "include": ["An INCIDENT just opened", "Is the outage resolved?"],
+    "exclude": ["Which chapter was that?", "coffee at six"],
+    "draftIncludes": "investigat"
+  }
+}
