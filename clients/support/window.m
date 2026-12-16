@@ -45,14 +45,26 @@ static NSDictionary *bounds(NSString *rid,NSString *checkpoint,NSString *head) {
     if (!rid.length || !head.length || !after || [after compare:head options:NSNumericSearch]==NSOrderedDescending) return nil;
     return @{@"room_id":rid,@"after":after,@"before":head};
 }
+// Legacy builds use the same platform defaults without factory flags.
+#ifndef APRON_PALETTE
+#define APRON_PALETTE 0
+#define APRON_TEXT_SIZE 15
+#define APRON_PRIVATE_START 0
+#define APRON_SLASH_SEARCH 0
+#endif
 static NSColor *ink(void) {
+    if (APRON_PALETTE==1) return [NSColor colorWithSRGBRed:.015 green:.37 blue:.38 alpha:1];
+    if (APRON_PALETTE==2) return [NSColor colorWithSRGBRed:.64 green:.21 blue:.10 alpha:1];
     return apron_triage() ? [NSColor colorWithSRGBRed:.27 green:.23 blue:.63 alpha:1] :
         [NSColor colorWithSRGBRed:.015 green:.37 blue:.38 alpha:1];
 }
 static NSColor *accent(void) {
     return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *a) {
-        if ([[a bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua,NSAppearanceNameAqua]] isEqual:NSAppearanceNameDarkAqua])
+        if ([[a bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua,NSAppearanceNameAqua]] isEqual:NSAppearanceNameDarkAqua]) {
+            if (APRON_PALETTE==1) return [NSColor colorWithSRGBRed:.38 green:.85 blue:.8 alpha:1];
+            if (APRON_PALETTE==2) return [NSColor colorWithSRGBRed:1 green:.68 blue:.52 alpha:1];
             return apron_triage() ? [NSColor colorWithSRGBRed:.72 green:.68 blue:1 alpha:1] : [NSColor colorWithSRGBRed:.38 green:.85 blue:.8 alpha:1];
+        }
         return ink();
     }];
 }
@@ -218,7 +230,7 @@ static NSString *fold(NSString *value) {
     emptyHint.maximumNumberOfLines=2; emptyHint.lineBreakMode=NSLineBreakByWordWrapping;
     emptyHint.font=[NSFont systemFontOfSize:14]; emptyHint.textColor=NSColor.secondaryLabelColor;
     search=[NSSearchField new]; [search setAccessibilityLabel:@"Search loaded messages"];
-    search.placeholderString=@"Search messages    ⌘F"; search.delegate=self; search.target=self; search.action=@selector(searchChanged:);
+    search.placeholderString=APRON_SLASH_SEARCH ? @"Search    /  or  ⌘F" : @"Search messages    ⌘F"; search.delegate=self; search.target=self; search.action=@selector(searchChanged:);
     search.sendsSearchStringImmediately=YES; search.recentsAutosaveName=nil;
     [window.contentView addSubview:search];
     search.toolTip=@"Search this view. Try user:@ada, room:#general, or a quoted room title.";
@@ -260,6 +272,7 @@ static NSString *fold(NSString *value) {
     [window.contentView addSubview:picker];
     membership=[self button:@"Join" action:@selector(membership:)];
     privacy=[NSButton checkboxWithTitle:@"Private preview" target:self action:@selector(mask:)];
+    privacy.state=APRON_PRIVATE_START ? NSControlStateValueOn : NSControlStateValueOff;
     privacy.toolTip=@"Hide names, message text and room identifiers while presenting. Draft text stays visible.";
     [window.contentView addSubview:privacy];
     sidebar=[NSView new];
@@ -284,7 +297,7 @@ static NSString *fold(NSString *value) {
     [window.contentView addSubview:scroller positioned:NSWindowBelow relativeTo:emptyIcon];
     context=[self field:@"Message context" editable:NO]; context.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
     composer=[self field:@"Message" editable:YES]; composer.delegate=self;
-    composer.font=[NSFont systemFontOfSize:15];
+    composer.font=[NSFont systemFontOfSize:APRON_TEXT_SIZE];
     composer.placeholderString=@"Write a message…";
     send=[self button:@"Send" action:@selector(send:)]; send.bezelColor=ink(); send.toolTip=@"Send (Return). Shift-Return adds a line.";
     reply=[self button:rust?@"Reply  R":@"Reply" action:@selector(reply:)];
@@ -334,12 +347,10 @@ static NSString *fold(NSString *value) {
     emptyHint.frame=NSMakeRect(x+4,middle-78,main-8,50);
     CGFloat gap=10, right=w-20;
     keyboard.frame=NSMakeRect(right-84,85,84,30);
-    context.frame=NSMakeRect(x+1,89,NSMinX(keyboard.frame)-x-gap-1,22);
     if (workflow.count) {
         focusFilter.frame=NSMakeRect(NSMinX(membership.frame)-gap-125,h-78,125,28);
         people.frame=NSMakeRect(x+1,h-74,NSMinX(focusFilter.frame)-x-gap-1,21);
         draftSuggestion.frame=NSMakeRect(NSMinX(keyboard.frame)-gap-123,85,123,30);
-        context.frame=NSMakeRect(x+1,89,NSMinX(draftSuggestion.frame)-x-gap-1,22);
     }
     CGFloat edge=workflow.count?NSMinX(draftSuggestion.frame):NSMinX(keyboard.frame);
     jump.frame=NSMakeRect(edge-gap-102,85,102,30);
@@ -352,12 +363,14 @@ static NSString *fold(NSString *value) {
     resolve.frame=NSMakeRect(right-112,12,112,30);
     undoResolve.frame=NSMakeRect(NSMinX(resolve.frame)-gap-78,12,78,30);
     if (sender) [self draw];
+    else if (state) [self controls]; // Recalculate the space left by the active jump and draft buttons.
     if (rows.count) [table noteHeightOfRowsWithIndexesChanged:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0,rows.count)]];
 }
 - (void)help:(id)sender {
     NSAlert *help=[NSAlert new]; help.messageText=@"Keyboard shortcuts";
     help.informativeText=[@"⌘K    Choose a room\n⌘F    Filter this view by text, user:@ada or room:#general\n↩    Open a match or inbox item in its room\nO    Jump to the original of a reply\nEsc    Return to the previous view\n⌘[   ⌘]    Previous or next room\n⌘L    Focus the composer\n↑   ↓    Move through messages\nR    Reply from the list\n↩    Send     ⇧↩    New line\nEsc    Cancel reply or clear search\n" stringByAppendingString:
         apron_triage()?@"\nJ / K    Move in the inbox\nD    Resolve locally     U    Undo resolve":@""];
+    if (APRON_SLASH_SEARCH) help.informativeText=[help.informativeText stringByAppendingString:@"\n/    Search from the message list"];
     if (workflow.count) help.informativeText=[help.informativeText stringByAppendingString:@"\nF    Toggle focus filter     T    Insert a draft"];
     [help beginSheetModalForWindow:window completionHandler:nil];
 }
@@ -466,7 +479,7 @@ static NSString *fold(NSString *value) {
     if (array(body[@"embeds"]).count) [text appendString:@"  [Unsupported attachment]"];
     for (id r in array(message[@"reactions"])) [text appendFormat:@"   %@ %lu",str(dict(r)[@"emoji"]),(unsigned long)array(dict(r)[@"user_ids"]).count];
     [line appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\n " stringByAppendingString:text]
-        attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:15], NSForegroundColorAttributeName:NSColor.labelColor}]];
+        attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:APRON_TEXT_SIZE], NSForegroundColorAttributeName:NSColor.labelColor}]];
     if (highlight.length) {
         NSRange bodyRange=NSMakeRange(line.length-text.length,text.length);
         NSRange hit=[line.string rangeOfString:highlight options:NSCaseInsensitiveSearch|NSDiacriticInsensitiveSearch range:bodyRange];
@@ -520,14 +533,16 @@ static NSString *fold(NSString *value) {
     jump.toolTip=returnPoint?@"Return to the previous selection":opening?@"Show this message in its room":@"Show the message this replies to";
     CGFloat edge=!jump.hidden?NSMinX(jump.frame):workflow.count?NSMinX(draftSuggestion.frame):NSMinX(keyboard.frame);
     context.frame=NSMakeRect(245,89,MAX(0,edge-255),22);
+    if (inbox && connected && !private && !searching && !mode.length && NSWidth(context.frame)<240)
+        context.stringValue=@"J/K Move   R Reply";
     undoResolve.hidden=!inbox || !lastResolved;
     undoResolve.enabled=inbox && lastResolved && !mode.length && !private;
     resolve.hidden=!inbox;
     reply.hidden=edit.hidden=remove.hidden=react.hidden=!connected || !rows.count;
     edit.hidden=remove.hidden=edit.hidden || ![caps containsObject:@"edit"];
-    react.hidden=react.hidden || ![caps containsObject:@"reactions"];
+    react.hidden=react.hidden || private || ![caps containsObject:@"reactions"];
     resolve.hidden=resolve.hidden || !connected || !rows.count;
-    composer.placeholderString=!authorized?@"Connect to start writing":outside?@"Join this room to post":inbox&&!mode.length?@"Select a message and press R to reply":
+    composer.placeholderString=private?@"Private preview · sending paused":!authorized?@"Connect to start writing":outside?@"Join this room to post":inbox&&!mode.length?@"Select a message and press R to reply":
         [NSString stringWithFormat:@"%@ %@…",mode.length?mode:@"Message",title];
     if ([status.stringValue containsString:@"failed"] && !private) context.stringValue=status.stringValue;
     if (mode.length && !private) {
@@ -560,8 +575,8 @@ static NSString *fold(NSString *value) {
     NSString *text=str(dict(rows[i][@"body"])[@"text"]);
     CGFloat width=MAX(180,scroller.contentSize.width-74);
     NSRect bounds=[text boundingRectWithSize:NSMakeSize(width,240) options:NSStringDrawingUsesLineFragmentOrigin
-        attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:15]}];
-    return MAX(61,ceil(bounds.size.height)+42)+(array(rows[i][@"reactions"]).count?17:0)+(dict(rows[i][@"reply_to"]).count?20:0);
+        attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:APRON_TEXT_SIZE]}];
+    return MAX(APRON_TEXT_SIZE+46,ceil(bounds.size.height)+42)+(array(rows[i][@"reactions"]).count?17:0)+(dict(rows[i][@"reply_to"]).count?20:0);
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)note { if(!rendering) [self controls]; }
@@ -804,6 +819,9 @@ static NSString *fold(NSString *value) {
 }
 - (BOOL)shortcut:(NSString *)key {
     if (!authorized || mode.length || window.firstResponder!=table || [self masked]) return NO;
+    if (APRON_SLASH_SEARCH && [key isEqual:@"/"] && search.enabled) {
+        [self findText:nil]; return YES;
+    }
     if ([key isEqual:@"f"] && focusFilter.enabled) {
         focusFilter.state=focusFilter.state==NSControlStateValueOn?NSControlStateValueOff:NSControlStateValueOn;
         [self filterMessages:nil]; return YES;
@@ -1054,7 +1072,7 @@ static NSString *fold(NSString *value) {
     });
 }
 - (void)disconnect {
-    [self remember]; [self closeSocket]; connected=NO; privacy.state=NSControlStateValueOff;
+    [self remember]; [self closeSocket]; connected=NO; // Preserve preview privacy across reconnects.
     credential=nil; token.stringValue=@""; [self clear]; [self draw]; [self refresh:@"Disconnected"];
 }
 - (void)forget:(id)sender {

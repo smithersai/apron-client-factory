@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Apron"
+  short_description: "Check saved Relay clients and compare native behavior"
+  default_prompt: "Use $apron-testing to compare the keyboard, inbox and loopback checks for my two builds."

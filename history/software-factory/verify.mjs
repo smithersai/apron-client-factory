@@ -1,5 +1,5 @@
 // Common, language-independent verification and grading suite for any built Apron Relay client (Swift or Rust).
-// Reuses unmodified history/native/observe.m, history/native/verify.mjs, history/apron/eval.mjs,
+// Reuses history/native/observe.m, history/native/verify.mjs, history/apron/eval.mjs,
 // and history/factory/hidden.mjs corpus/fuzz cases. Never claims the old unrelated 92/92 Harbor/Relay score.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -13,7 +13,7 @@ import { cases as fuzzCases, seed as FUZZ_SEED } from "../factory/hidden.mjs"
 import { executable, invoke, invokeAsync } from "../native/replay.mjs"
 import { verify as verifyWire } from "../native/verify.mjs"
 import { canonicalJson, sha256 } from "./cache.mjs"
-import { validateProduct, validateWorkflowProfile } from "./prompts.mjs"
+import { presentationFor, validateProduct, validateWorkflowProfile } from "./prompts.mjs"
 
 function repoRoot() {
   return resolve(dirname(fileURLToPath(import.meta.url)), "../..")
@@ -21,7 +21,7 @@ function repoRoot() {
 
 const sandbox = join(repoRoot(), "history/software-factory/offline.sb")
 
-function runObserver(buildManifest) {
+function runObserver(buildManifest, preview) {
   const root = repoRoot()
   const buildDir = buildManifest.buildDir
   const releaseDir = join(buildDir, "release")
@@ -30,7 +30,7 @@ function runObserver(buildManifest) {
 
   const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: "14.0" }
   const observerO = join(obsDir, "observer.o")
-  execFileSync("clang", ["-Wall", "-O2", "-fobjc-arc", "-c", join(root, "history/native/observe.m"), "-o", observerO], {
+  execFileSync("clang", ["-Wall", "-O2", "-fobjc-arc", "-DAPRON_FACTORY_OBSERVE", "-c", join(root, "history/native/observe.m"), "-o", observerO], {
     env,
     stdio: "inherit",
   })
@@ -62,17 +62,33 @@ function runObserver(buildManifest) {
   const driver=join(home,"observer")
   copyFileSync(observerBin,driver)
   assert.equal(sha256(readFileSync(driver)),sha256(readFileSync(observerBin)))
-  for (const phase of ["first", "restart"]) {
-    const stdout = execFileSync(
+  const run = (id, phase) => execFileSync(
       "/usr/bin/sandbox-exec",
-      ["-D", "WORK=" + home, "-f", sandbox, driver, profileId, phase],
+      ["-D", "WORK=" + home, "-f", sandbox, driver, id, phase],
       { env:{ HOME:home,TMPDIR:home,CFFIXED_USER_HOME:home,PATH:"/usr/bin:/bin" }, cwd:home, encoding: "utf8", timeout: 60_000, maxBuffer: 16 * 1024 * 1024 },
     )
+  for (const phase of ["first", "restart"]) {
+    const stdout = run(profileId, phase)
     writeFileSync(join(obsDir, `Relay-${phase}.json`), stdout, { mode: 0o600 })
     phases[phase] = JSON.parse(stdout)
   }
 
+  const previews = []
+  if (preview) {
+    run(join(home, "relay"), "preview")
+    const destination = join(buildDir, "previews")
+    mkdirSync(destination, { mode:0o700 })
+    for (const suffix of ["", "-welcome", "-full-light", "-full-dark", "-compact-light", "-compact-dark", "-custom", "-reply"]) {
+      const filename = "relay" + suffix + ".png"
+      const bytes = readFileSync(join(home, filename))
+      assert.equal(bytes.subarray(0,8).toString("hex"), "89504e470d0a1a0a")
+      assert.ok(bytes.readUInt32BE(16) >= 770 && bytes.readUInt32BE(20) >= 536)
+      writeFileSync(join(destination,filename), bytes, {flag:"wx",mode:0o600})
+      previews.push({filename, sha256:sha256(bytes)})
+    }
+  }
   return {
+    previews,
     observerBin,
     observerSha256: sha256(readFileSync(observerBin)),
     first: phases.first,
@@ -133,9 +149,10 @@ function verifyWorkflowPolicy(buildDir, product) {
   const expectedProfile = validateWorkflowProfile(product.features.workflow.profile)
   const messages = [
     { message_id: "1", body: { text: "Alert about " + expectedProfile.first.toUpperCase() } },
-    { message_id: "2", body: { text: "unrelated coffee chat" } },
+    // Trigger words are arbitrary lowercase letters. Negative cases must never contain one.
+    { message_id: "2", body: { text: "42!" } },
     { message_id: "3", body: { text: "checking the " + expectedProfile.second + " status" } },
-    { message_id: "4", body: { text: "nothing matching here" } },
+    { message_id: "4", body: { text: "☕ 10:30" } },
   ]
   const out = invoke(
     "Relay",
@@ -327,12 +344,27 @@ export async function runNegativeMutationControls() {
   return { ok: true, checkedMutants: mutations.length + 1 }
 }
 
-export async function verifyBuiltClient({ buildDir, product }) {
+export function verifyPresentation(product, observed) {
+  const ui = presentationFor(product)
+  const expected = {
+    privateOnLaunch: ui.privateOnLaunch,
+    slashSearch: ui.slashSearch,
+    messageSize: ui.reading === "large" ? 18 : 15,
+    accentRGB: {indigo:[270,230,630], teal:[15,370,380], ember:[640,210,100]}[ui.accent],
+  }
+  for (const phase of ["first", "restart"]) {
+    assert.deepEqual(observed[phase]?.presentation, expected, "AppKit choices differ on " + phase)
+  }
+  return {ok:true, first:observed.first.presentation, restart:observed.restart.presentation}
+}
+
+export async function verifyBuiltClient({ buildDir, product, preview = false }) {
   validateProduct(product)
   const dir = resolve(buildDir)
   const manifestPath = join(dir, "build-manifest.json")
   assert.ok(existsSync(manifestPath), "Missing build-manifest.json at " + manifestPath)
   const buildManifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+  assert.deepEqual(buildManifest.toolchain.presentation, presentationFor(product))
   assert.equal(buildManifest.language, product.language, "Build language differs from product.json")
 
   assert.equal(buildManifest.productDigest,sha256(canonicalJson(product)))
@@ -360,9 +392,10 @@ export async function verifyBuiltClient({ buildDir, product }) {
   const wireObservation = await verifyWire("Relay", dir)
   assert.equal(wireObservation.executableSha256, buildManifest.executableSha256)
 
-  // 2. Existing unmodified history/native/observe.m offscreen AppKit integration test (first + restart, outbound IP denied).
-  const observed = runObserver(buildManifest)
-  const { rendering, draft, triage, customSession, ...session } = observed.first
+  // 2. Independent history/native/observe.m offscreen AppKit integration test (first + restart, outbound IP denied).
+  const observed = runObserver(buildManifest, preview)
+  const presentation = verifyPresentation(product, observed)
+  const { rendering, draft, triage, customSession, presentation: _presentation, ...session } = observed.first
   assert.equal(customSession, true, "observe.m customSession must pass for configured workflow profile")
   assert.ok(triage && observed.restart.triage, "observe.m must execute triage path (apron_triage() == 1)")
 
@@ -409,6 +442,8 @@ export async function verifyBuiltClient({ buildDir, product }) {
     observerSha256: observed.observerSha256,
     apronDesktopV11: evalScore,
     triage: triageScore,
+    presentation,
+    previews: observed.previews,
     workflow: workflowScore,
     inboxPolicy: inboxPolicyScore,
     propertyFuzz: propertyScore,

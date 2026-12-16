@@ -1,4 +1,6 @@
 interface:
   display_name: "Configure Apron"
-  short_description: "Generate and verify local Swift/Rust Apron Relay clients"
-  default_prompt: "Use $configure-apron to generate and verify local macOS Apron Relay in Swift, switch its language field to Rust with the same tests, and enable mention-first inbox sorting via selective generation."
+  short_description: "Guide Apron Relay choices, offline builds, and native tests"
+  default_prompt: "Use $configure-apron to help me pick Apron Relay design, behavior, and test options, branch a product intent, and verify the local build."
+policy:
+  allow_implicit_invocation: true

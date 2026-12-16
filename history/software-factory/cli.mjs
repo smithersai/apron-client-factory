@@ -11,13 +11,14 @@ import { verifyBuiltClient } from "./verify.mjs"
 
 function parseArgs(argv) {
   const [command, ...rest] = argv
-  const opts = {}
+  const opts = Object.create(null)
   for (let i = 0; i < rest.length; i++) {
     const token = rest[i]
     if (!token.startsWith("--")) {
       throw Error("Unexpected positional argument: " + token)
     }
     const key = token.slice(2)
+    if (Object.hasOwn(opts,key)) throw Error("Duplicate argument: " + token)
     const next = rest[i + 1]
     if (next === undefined || next.startsWith("--")) {
       opts[key] = true
@@ -101,6 +102,10 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   if (command === "edit") {
+    for (const key of Object.keys(opts)) {
+      if (!["product","out","language","prioritize-mentions","inbox-note","clear-inbox-notes","workflow-label","workflow-triggers","workflow-draft"].includes(key))
+        throw Error("Unsupported edit --" + key + ". For native design options use factory/choose.mjs")
+    }
     const product = loadProduct(productPath)
     const edits = {}
     if (opts.language !== undefined) edits.language = opts.language
@@ -197,6 +202,7 @@ export async function main(argv = process.argv.slice(2)) {
     const report = await verifyBuiltClient({
       buildDir: resolve(opts.build),
       product,
+      preview: opts.preview === true,
     })
     console.log(JSON.stringify(report, null, 2))
     return

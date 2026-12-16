@@ -23,6 +23,9 @@ assert.equal(original.features.inbox.policy.prioritizeMentions,false)
 const rust=editProduct(original,{language:"rust"})
 assert.deepEqual({...rust,language:"swift"},original)
 const variants={swift:original,rust,mentions:editProduct(original,{prioritizeMentions:true})}
+// Exercise design choices independently from model-generated feature changes.
+variants.presenter={...original,presentation:{accent:"ember",reading:"large",privateOnLaunch:true,slashSearch:true}}
+variants.navigator={...rust,presentation:{accent:"teal",reading:"standard",privateOnLaunch:false,slashSearch:true}}
 const reports={}
 const cacheKeys={}
 for(const [name,product] of Object.entries(variants)){
@@ -44,13 +47,22 @@ for(const [name,product] of Object.entries(variants)){
   const buildDir=join(out,"build")
   const call=(...args)=>execFileSync(process.execPath,["factory/cli.mjs",...args,"--product",productPath],{stdio:"inherit"})
   call("build","--workspace",run.workDir,"--out",buildDir,"--allow-build")
-  call("verify","--build",buildDir)
+  call("verify","--build",buildDir,...(name==="presenter"?["--preview"]:[]))
   const proof=read(join(buildDir,"verification-report.json"))
   const build=read(join(buildDir,"build-manifest.json"))
   assert.equal(build.executionId,run.executionId)
   assert.equal(build.seedDigest,expectedSeedDigest)
   assert.equal(build.executableSha256,proof.executableSha256)
   assert.equal(proof.ok,true)
+  assert.equal(proof.presentation.ok,true)
+  if(name==="presenter"){
+    assert.equal(proof.previews.length,8)
+    assert.equal(new Set(proof.previews.map(p=>p.sha256)).size,8)
+    for(const image of proof.previews){
+      assert.equal(sha256(readFileSync(join(buildDir,"previews",image.filename))),image.sha256)
+    }
+  }
+  assert.deepEqual(proof.presentation.first,proof.presentation.restart)
   assert.equal(proof.propertyFuzz.cases,95)
   assert.equal(proof.propertyFuzz.events,1127)
   reports[name]={buildDir,proof,replayMs:run.elapsedMs}
@@ -58,6 +70,12 @@ for(const [name,product] of Object.entries(variants)){
 const common=name=>Object.keys(cacheKeys.swift).filter(k=>cacheKeys.swift[k]===cacheKeys[name][k]).sort()
 assert.deepEqual(common("rust"),["spec"])
 assert.deepEqual(common("mentions"),["composer","contracts","reducer","spec","workflow"])
+assert.deepEqual(cacheKeys.swift,cacheKeys.presenter)
+assert.deepEqual(cacheKeys.rust,cacheKeys.navigator)
+for(const [baseline,styled] of [["swift","presenter"],["rust","navigator"]]){
+  assert.notEqual(reports[baseline].proof.executableSha256,reports[styled].proof.executableSha256)
+  assert.deepEqual(reports[baseline].proof.inboxPolicy,reports[styled].proof.inboxPolicy)
+}
 const {swift,rust:other,mentions}=reports
 assert.equal(swift.proof.propertyFuzz.projectionDigest,other.proof.propertyFuzz.projectionDigest)
 assert.deepEqual(swift.proof.inboxPolicy,other.proof.inboxPolicy)
@@ -69,4 +87,4 @@ const interop=await runInterop({swiftBuildDir:swift.buildDir,rustBuildDir:other.
 assert.equal(interop.ok,true)
 assert.equal(interop.directions.length,2)
 writeFileSync(join(dir,"check.json"),JSON.stringify({reports,cacheKeys,interop},null,2)+"\n")
-console.log("Verified Swift, Rust, mentions, offline miss and bidirectional loopback",dir)
+console.log("Verified Swift, Rust, mentions, presenter, navigator, offline miss and bidirectional loopback",dir)

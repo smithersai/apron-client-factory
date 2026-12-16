@@ -99,7 +99,7 @@ static NSString *testProfile;
     }];
     [NSGraphicsContext restoreGraphicsState];
     NSData *bytes=[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-    if (![bytes writeToFile:path atomically:YES]) failure(__LINE__);
+    if (![bytes writeToFile:path options:NSDataWritingWithoutOverwriting error:nil]) failure(__LINE__);
 }
 - (void)preview:(NSString *)prefix {
     address.stringValue=@""; handle.stringValue=@"Ada";
@@ -129,6 +129,9 @@ static NSString *testProfile;
     }
     [window makeFirstResponder:table];
     [self snapshot:[prefix stringByAppendingString:@".png"]];
+    // Keep the real launch state in the first snapshot. The other samples
+    // show the fictional conversation after opting out of private preview.
+    if (privacy.state==NSControlStateValueOn) [privacy performClick:nil];
     for (NSString *size in @[@"full",@"compact"]) {
         [window setContentSize:[size isEqual:@"full"]?NSMakeSize(1036,708):NSMakeSize(770,536)];
         [self layout:nil];
@@ -164,7 +167,7 @@ static NSString *testProfile;
 }
 
 - (void)key:(NSString *)chars {
-    NSDictionary *codes=@{@"j":@38,@"k":@40,@"d":@2,@"r":@15,@"t":@17,@"f":@3,@"o":@31,@"\r":@36,@"\033":@53};
+    NSDictionary *codes=@{@"/":@44,@"j":@38,@"k":@40,@"d":@2,@"r":@15,@"t":@17,@"f":@3,@"o":@31,@"\r":@36,@"\033":@53};
     NSEvent *e=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
         timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window.windowNumber context:nil
         characters:chars charactersIgnoringModifiers:chars isARepeat:NO keyCode:[codes[chars] unsignedShortValue]];
@@ -330,6 +333,52 @@ static NSString *testProfile;
     }
     return @{@"roomDraft":composer.stringValue};
 }
+#ifdef APRON_FACTORY_OBSERVE
+// No build flags or requested values are passed to this observer.
+- (NSDictionary *)presentation {
+    BOOL initiallyPrivate=privacy.state==NSControlStateValueOn;
+    Peer *peer=[self attach:@"display-test"];
+    [self auth:peer features:@[@"reactions"]]; drain(peer);
+    [self consume:message(@"general",@"602",@"reader",@"Birch orchard")];
+    [self selectFirst];
+    if (rows.count!=1 || initiallyPrivate!=(privacy.state==NSControlStateValueOn)) failure(__LINE__);
+    NSTextField *cell=(NSTextField *)[self tableView:table viewForTableColumn:table.tableColumns.firstObject row:0];
+    if (initiallyPrivate) {
+        if ([cell.stringValue containsString:@"Birch"] || ![cell.stringValue containsString:@"Content hidden"] ||
+            send.enabled || reply.enabled || search.enabled || react.enabled || !react.hidden) failure(__LINE__);
+        [self react:react];
+        if (drain(peer).count) failure(__LINE__);
+        [window makeFirstResponder:table]; [self key:@"/"];
+        if (search.currentEditor) failure(__LINE__);
+        [privacy performClick:nil];
+        cell=(NSTextField *)[self tableView:table viewForTableColumn:table.tableColumns.firstObject row:0];
+    }
+    for (NSValue *size in @[[NSValue valueWithSize:NSMakeSize(770,536)],[NSValue valueWithSize:NSMakeSize(1036,708)]]) {
+        [window setContentSize:size.sizeValue]; [self layout:nil]; [self verifySpacing];
+    }
+    NSAttributedString *text=cell.attributedStringValue;
+    NSRange sample=[text.string rangeOfString:@"Birch orchard"];
+    if (sample.location==NSNotFound || !search.enabled) failure(__LINE__);
+    NSFont *body=[text attribute:NSFontAttributeName atIndex:sample.location effectiveRange:NULL];
+    if (!body || body.pointSize!=composer.font.pointSize) failure(__LINE__);
+    [window makeFirstResponder:table];
+    [self key:@"/"];
+    BOOL slash=search.currentEditor && window.firstResponder==search.currentEditor;
+    if (slash!=[search.placeholderString containsString:@"/"]) failure(__LINE__);
+    if (!slash && window.firstResponder!=table) failure(__LINE__);
+    [window makeFirstResponder:table]; [self selectFirst]; [self key:@"r"];
+    if (!composer.currentEditor || composer.currentEditor!=window.firstResponder) failure(__LINE__);
+    [self key:@"/"];
+    if (![composer.stringValue isEqual:@"/"] || search.currentEditor || drain(peer).count) failure(__LINE__);
+    [self key:@""];
+    NSColor *ink=[send.bezelColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if (!ink) failure(__LINE__);
+    NSArray *rgb=@[@(lround(ink.redComponent*1000)),@(lround(ink.greenComponent*1000)),@(lround(ink.blueComponent*1000))];
+    [self forget:nil];
+    return @{@"privateOnLaunch":@(initiallyPrivate),@"slashSearch":@(slash),@"messageSize":@(body.pointSize),@"accentRGB":rgb};
+}
+#endif
+
 - (BOOL)customSession {
     if (!workflow.count) return NO;
     Peer *p=[self attach:@"filter"];
@@ -359,6 +408,7 @@ static NSString *testProfile;
             edge=NSMaxX(v.frame);
         }
     }
+    if (!jump.hidden && NSMaxX(context.frame)+10>NSMinX(jump.frame)) failure(__LINE__);
     if (NSMaxX(forget.frame)>208 || NSMinX(reply.frame)<244 ||
         NSIntersectsRect(search.frame,heading.frame) || NSIntersectsRect(picker.frame,sidebar.frame)) failure(__LINE__);
     if (workflow.count && (NSMinX(membership.frame)-NSMaxX(focusFilter.frame)<10 ||
@@ -518,6 +568,9 @@ int main(int argc, const char **argv) {
         [client buildWindow];
         if(!strcmp(argv[2],"preview")) { NSString *prefix=testProfile; testProfile=@"demo"; [client preview:prefix]; return 0; }
         NSMutableDictionary *obs=[NSMutableDictionary new];
+#ifdef APRON_FACTORY_OBSERVE
+        obs[@"presentation"]=[client presentation];
+#endif
         if(!restart) { obs[@"customSession"]=@([client customSession]); [client interactions]; [obs addEntriesFromDictionary:[client session]]; obs[@"recovery"]=[client recover]; }
         obs[@"draft"]=[client draft:restart];
         if(apron_triage()) obs[@"triage"]=[client triage:restart];

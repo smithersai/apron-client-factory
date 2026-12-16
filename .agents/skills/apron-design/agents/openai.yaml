@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Apron"
+  short_description: "Choose native appearance and preview a Relay client"
+  default_prompt: "Use $apron-design to compare an Ember reading layout with a compact teal inbox."

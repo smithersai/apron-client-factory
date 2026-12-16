@@ -17,8 +17,8 @@ import {
   verifySeedDir,
   verifySeedEntry,
 } from "../history/software-factory/cache.mjs"
-import { runFactory } from "../history/software-factory/engine.mjs"
-import { loadProduct } from "../history/software-factory/prompts.mjs"
+import { runFactory, previewSteps } from "../history/software-factory/engine.mjs"
+import { loadProduct, presentationFor } from "../history/software-factory/prompts.mjs"
 import { verifyBuiltClient } from "../history/software-factory/verify.mjs"
 
 export const FIXED_MODEL = "gemini-4-hydrogen-xhigh"
@@ -35,13 +35,15 @@ function usage() {
   console.log(`Apron Software Factory
 
 Usage:
-  node factory/generate.mjs [--product <file>] [--out <NEW_DIR>] [--author] [--build]
+  node factory/generate.mjs [--product <file>] [--out <NEW_DIR>] [--author] [--build [--preview]]
 
 Options:
   --product <file>  Product intent JSON (default: factory/product.json)
   --out <NEW_DIR>   New output directory (default: fresh .vibe/runs directory)
   --author          Allow bounded selective generation on cache misses via local agy 1.5.32
   --build           Compile and verify in-process (verified pinned offline replays only)
+  --plan            Show reuse, missing records and pending dependencies without writing any files
+  --preview         With --build, render local AppKit screenshots using fictional messages
   --help            Show this help message
 `)
 }
@@ -52,6 +54,8 @@ export function parseArgs(argv) {
     out: null,
     author: false,
     build: false,
+    preview: false,
+    plan: false,
     help: false,
   }
   for (let i = 0; i < argv.length; i++) {
@@ -62,6 +66,12 @@ export function parseArgs(argv) {
     } else if (token === "--author") {
       if (opts.author) throw Error("Duplicate flag: --author")
       opts.author = true
+    } else if (token === "--plan") {
+      if (opts.plan) throw Error("Duplicate flag: --plan")
+      opts.plan = true
+    } else if (token === "--preview") {
+      if (opts.preview) throw Error("Duplicate flag: --preview")
+      opts.preview = true
     } else if (token === "--build") {
       if (opts.build) throw Error("Duplicate flag: --build")
       opts.build = true
@@ -246,7 +256,8 @@ function printReport({
       `Executable:    ${buildManifest.executable} (sha256: ${buildManifest.executableSha256})`,
       `Compiler:      ${buildManifest.compilerVersion}`,
       `Signing:       ad hoc signed (local testing only)`,
-      `Verification:  PASS (Apron Desktop v11 ${verification.apronDesktopV11.passed}/${verification.apronDesktopV11.total}, triage ${verification.triage.passed}/${verification.triage.total}, workflow pass, inbox policy pass, fuzz ${verification.propertyFuzz.cases} cases/${verification.propertyFuzz.events} events, ${verification.negativeControls.checkedMutants} negative controls)`,
+      `Verification:  PASS (Apron Desktop v11 ${verification.apronDesktopV11.passed}/${verification.apronDesktopV11.total}, triage ${verification.triage.passed}/${verification.triage.total}, workflow pass, inbox policy pass, AppKit choices pass, fuzz ${verification.propertyFuzz.cases} cases/${verification.propertyFuzz.events} events, ${verification.negativeControls.checkedMutants} negative controls)`,
+      ...(verification.previews.length ? [`Previews:      ${join(buildManifest.buildDir, "previews")} (fictional messages)`] : []),
       `Verify report: ${join(buildManifest.buildDir, "verification-report.json")}`,
     )
   }
@@ -262,9 +273,13 @@ export async function main(argv = process.argv.slice(2)) {
     usage()
     return null
   }
+  if (opts.plan && (opts.out || opts.build || opts.preview || opts.author)) {
+    throw Error("--plan only accepts --product")
+  }
   if (opts.out === null) {
     opts.out = join(ROOT,".vibe","runs",randomUUID())
   }
+  if (opts.preview && !opts.build) throw Error("--preview requires --build")
   if (opts.author && opts.build) {
     throw Error(
       "--build is permitted only for verified pinned offline replays, never with --author. Inspect generated code first, then build explicitly via factory/cli.mjs build --allow-build.",
@@ -291,6 +306,21 @@ export async function main(argv = process.argv.slice(2)) {
   for (const entry of seedSummary.entries) {
     assert.equal(entry.model, FIXED_MODEL, "Seed record model mismatch for " + entry.stepKey)
     assert.equal(entry.provider, providerId, "Seed record providerId mismatch for " + entry.stepKey)
+  }
+
+  if (opts.plan) {
+    const steps = await previewSteps({ product, seedDir: SEED_DIR, expectedSeedDigest, model: FIXED_MODEL, providerId })
+    const ui = presentationFor(product)
+    console.log("Offline plan (no files written, no model calls)")
+    console.log(product.language, product.features.inbox.policy.prioritizeMentions ? "mentions" : "chronological")
+    for (const step of steps) {
+      console.log(step.status.padEnd(9), step.stepId, step.waiting ? "needs " + step.waiting.join(", ") : "")
+    }
+    console.log("Native build only", ui.accent, ui.reading, ui.privateOnLaunch ? "private preview" : "visible", ui.slashSearch ? "/ search on" : "/ search off")
+    console.log(steps.every(s => s.status === "reuse")
+      ? "All records available. Use --build --preview for native checks and screenshots."
+      : "Some steps need authoring. Review the change and its tests before opting into hosted generation.")
+    return { steps, presentation: ui }
   }
 
   mkdirSync(dirname(outDir), { recursive: true, mode: 0o700 })
@@ -360,6 +390,7 @@ export async function main(argv = process.argv.slice(2)) {
     verification = await verifyBuiltClient({
       buildDir,
       product,
+      preview: opts.preview,
     })
     assert.equal(verification.ok, true, "Verification failed")
   }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apron Features"
+  short_description: "Branch inbox rules and workflows with selective replay"
+  default_prompt: "Use $apron-behavior to plan a billing workflow and test how it changes my inbox."

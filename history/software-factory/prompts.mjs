@@ -7,7 +7,30 @@ const FEATURE_NAMES = ["contracts", "reducer", "inbox", "composer", "workflow", 
 const LANGUAGES = ["swift", "rust"]
 const REQUIRED_EXPORTS = ["apron_event", "apron_free", "apron_triage"]
 
+// These choices only affect the compiled host. They never change core author prompts.
+export const DEFAULT_PRESENTATION = Object.freeze({
+  accent: "indigo", reading: "standard", privateOnLaunch: false, slashSearch: false,
+})
+
+function onlyKeys(value, names, at) {
+  assert.ok(value && typeof value === "object" && !Array.isArray(value), at + " must be an object")
+  for (const name of Object.keys(value)) {
+    assert.ok(names.includes(name), "Unsupported choice " + at + "." + name)
+  }
+}
+
+export function presentationFor(product) {
+  const ui = product.presentation === undefined ? DEFAULT_PRESENTATION : product.presentation
+  onlyKeys(ui, Object.keys(DEFAULT_PRESENTATION), "presentation")
+  assert.ok(["indigo", "teal", "ember"].includes(ui.accent), "Use indigo, teal or ember for accent")
+  assert.ok(["standard", "large"].includes(ui.reading), "Use standard or large for reading")
+  assert.equal(typeof ui.privateOnLaunch, "boolean", "privateOnLaunch must be boolean")
+  assert.equal(typeof ui.slashSearch, "boolean", "slashSearch must be boolean")
+  return ui
+}
+
 export function validateWorkflowProfile(profile) {
+  onlyKeys(profile, ["label", "triggers", "draft"], "workflow.profile")
   assert.ok(profile && typeof profile === "object", "workflow.profile must be an object")
   assert.equal(typeof profile.label, "string", "workflow.profile.label must be a string")
   assert.equal(profile.label.trim(), profile.label)
@@ -33,6 +56,10 @@ export function validateWorkflowProfile(profile) {
 
 export function validateProduct(raw) {
   assert.ok(raw && typeof raw === "object" && !Array.isArray(raw), "Product intent must be a JSON object")
+  onlyKeys(raw, ["version", "product", "protocol", "language", "hostAbi", "features", "presentation"], "product")
+  presentationFor(raw)
+  onlyKeys(raw.hostAbi, ["triage", "exports", "platformLibrary"], "hostAbi")
+  onlyKeys(raw.features, FEATURE_NAMES, "features")
   assert.equal(raw.version, 1, "Product intent version must be 1")
   assert.equal(typeof raw.product, "string")
   assert.ok(raw.product.trim().length > 0, "Product name is required")
@@ -45,6 +72,8 @@ export function validateProduct(raw) {
   assert.ok(raw.features && typeof raw.features === "object", "features object is required")
   for (const name of FEATURE_NAMES) {
     const feat = raw.features[name]
+    const extra = name === "inbox" ? ["policy"] : name === "workflow" ? ["profile"] : []
+    onlyKeys(feat, ["summary", "requirements", ...extra], "features." + name)
     assert.ok(feat && typeof feat === "object", "Missing feature: " + name)
     assert.equal(typeof feat.summary, "string")
     assert.ok(feat.summary.trim().length >= 10, "Feature summary too short: " + name)
@@ -55,10 +84,11 @@ export function validateProduct(raw) {
     }
   }
   const policy = raw.features.inbox.policy
+  onlyKeys(policy, ["prioritizeMentions", "excludeSelf", "excludeResolved", "notes"], "features.inbox.policy")
   assert.ok(policy && typeof policy === "object", "features.inbox.policy is required")
   assert.equal(typeof policy.prioritizeMentions, "boolean", "inbox.policy.prioritizeMentions must be boolean")
-  assert.equal(typeof policy.excludeSelf, "boolean", "inbox.policy.excludeSelf must be boolean")
-  assert.equal(typeof policy.excludeResolved, "boolean", "inbox.policy.excludeResolved must be boolean")
+  assert.equal(policy.excludeSelf, true, "Relay triage requires excludeSelf=true")
+  assert.equal(policy.excludeResolved, true, "Relay triage requires excludeResolved=true")
   assert.ok(Array.isArray(policy.notes), "inbox.policy.notes must be an array")
   for (const note of policy.notes) {
     assert.equal(typeof note, "string")

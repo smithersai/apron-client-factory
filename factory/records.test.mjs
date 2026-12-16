@@ -6,7 +6,7 @@ import {join,resolve} from "node:path"
 import {tmpdir} from "node:os"
 import {spawnSync} from "node:child_process"
 import {loadProduct,editProduct} from "../history/software-factory/prompts.mjs"
-import {runFactory} from "../history/software-factory/engine.mjs"
+import {runFactory,previewSteps} from "../history/software-factory/engine.mjs"
 import {sha256, verifySeedDir, readSeedManifest, exportSeedEntry, verifySeedEntry} from "../history/software-factory/cache.mjs"
 import {FIXED_MODEL,computeProviderId} from "./generate.mjs"
 import {buildNativeClient} from "../history/software-factory/build.mjs"
@@ -41,6 +41,11 @@ test("real receipts, empty roots, offline replay, one-change invalidation and so
       assert.equal(step.cache,"hit")
       assert.equal(sha256(readFileSync(join(run.workDir,step.path))),step.sha256)
     }
+  }
+  for(const [product,run] of [[loadProduct("factory/product.json"),swift],[rust,alt],[mentions,changed]]){
+    const preview=await previewSteps({...opts,product})
+    assert.ok(preview.every(step=>step.status==="reuse"))
+    assert.deepEqual(Object.fromEntries(preview.map(s=>[s.stepId,s.stepKey])),Object.fromEntries(run.steps.map(s=>[s.stepId,s.stepKey])))
   }
   assert.equal(keys.size,15)
   assert.equal(verified.totalEntries,keys.size,"Unexpected unreferenced output in public seed")

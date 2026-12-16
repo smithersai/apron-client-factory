@@ -25,6 +25,7 @@ import {
   readSeedManifest,
   sha256,
   verifyCacheHit,
+  verifySeedEntry,
 } from "./cache.mjs"
 import { buildStepPrompt, validateProduct } from "./prompts.mjs"
 import { createProvider, OfflineCacheMissError } from "./providers.mjs"
@@ -90,6 +91,40 @@ export async function inspectFactory({ product, seedDir = null, providerIdentity
     seed: seedInfo,
     providerIdentity,
   }
+}
+
+// Read-only impact preview. No workspace, provider calls or speculative cache hits.
+// A descendant key is unknowable until all its declared input bytes exist.
+export async function previewSteps({ product, seedDir, expectedSeedDigest, model, providerId }) {
+  validateProduct(product)
+  const loaded = readSeedManifest(seedDir)
+  assert.ok(loaded && expectedSeedDigest && loaded.digest === expectedSeedDigest, "Untrusted records")
+  const { identity: providerIdentity } = await createProvider({ provider: "offline", model, providerId })
+  const inputs = new Map()
+  const steps = []
+  for (const step of buildFactory(product.language).steps) {
+    const waiting = step.reads.filter(path => !inputs.has(path))
+    if (waiting.length) {
+      steps.push({ stepId: step.id, status: "pending", waiting })
+      continue
+    }
+    const upstreamFiles = step.reads.map(path => inputs.get(path))
+    const stepKey = await Effect.runPromise(computeStepKey({
+      step, product, upstreamFiles, providerIdentity, ...buildStepPrompt(product, step, upstreamFiles),
+    }).pipe(Effect.provide(Digest.layerWebCrypto)))
+    const entry = loaded.manifest.entries[stepKey]
+    steps.push({ stepId: step.id, status: entry ? "reuse" : "author", stepKey })
+    if (!entry) continue
+    assert.equal(entry.stepKey, stepKey)
+    assert.equal(entry.action, step.actionName)
+    assert.equal(entry.model, model)
+    assert.equal(entry.provider, providerId)
+    const { blobs } = verifySeedEntry(entry, seedDir)
+    const [{path, sha256}] = entry.outputs
+    assert.equal(path, step.path)
+    inputs.set(path, {path, sha256, content: blobs.get(sha256).toString("utf8")})
+  }
+  return steps
 }
 
 export async function runFactory({

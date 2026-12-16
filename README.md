@@ -1,15 +1,21 @@
 ```text
-Clone https://github.com/smithersai/apron-client-factory and read .agents/skills/configure-apron/SKILL.md. Build and verify Swift Relay, change only language to Rust and verify the same client, then try mention-first ordering on Swift.
+Clone https://github.com/smithersai/apron-client-factory and read .agents/skills/configure-apron/SKILL.md. Guide me through the language, inbox, presentation, and workflow choices, build and verify a pinned Relay client offline, and show what tests I can run next.
 ```
 
-Edit intent in [factory/product.json](factory/product.json) to rebuild Relay with [factory/ApronFactory.vibe](factory/ApronFactory.vibe), reusing actual model records. Setup and commands live in [.agents/skills/configure-apron/SKILL.md](.agents/skills/configure-apron/SKILL.md).
+Build a native macOS Apron client from [one editable brief](factory/product.json) and a [Smithers workflow](factory/ApronFactory.vibe). The agent saves your choices, shows what can be reused, and gives you a local app, screenshots and a test report.
 
-Swift, Rust, and the Swift mention-first variant already have pinned outputs. Each replays 7 hits after setup, no model required. On first authoring, Rust reused one specification and wrote six new language files. An unseen inbox requirement generally updates inbox and integration only, with 5 hits if inbox bytes change. Explicit opt-in authoring via a Gemini 4 Hydrogen XHigh subscription sends only the relevant prompt and modules to a hosted model and requires review.
-
-Relay is one native macOS local prototype using a shared AppKit, transport, and persistence library compiled separately. Ad hoc builds, no downloads.
+| Pick a path | Try it |
+| --- | --- |
+| [Design](.agents/skills/apron-design/SKILL.md) | Compare Ember and Teal, large text, private startup and / to search |
+| [Features](.agents/skills/apron-behavior/SKILL.md) | Put mentions first or plan an editable support reply |
+| [Tests](.agents/skills/apron-testing/SKILL.md) | Compare Swift and Rust, keyboard behavior and a local two-way exchange |
 
 [![Relay local demo](docs/relay.gif)](docs/relay.png)
 
 *Local demo with fictional data.*
+
+Swift and Rust with chronological inboxes and Swift with mentions first replay offline after [setup](.agents/skills/configure-apron/references/runbook.md). All appearance choices work with these records. New behavior can require opt-in hosted Gemini authoring and code review.
+
+Smithers generates the client core. The [shared native library](clients/support/) provides AppKit, networking and persistence. Builds are ad hoc signed for local testing on Apple Silicon.
 
 [Generation runs, failures and verification](NOTICE.md#how-to-inspect-the-run)

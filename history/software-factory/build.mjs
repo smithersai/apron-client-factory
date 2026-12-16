@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { extensionFor } from "../dist/ApronFactory.js"
 import { canonicalJson, sha256 } from "./cache.mjs"
-import { validateProduct } from "./prompts.mjs"
+import { validateProduct, presentationFor } from "./prompts.mjs"
 
 const MODULE_NAMES = ["contracts", "reducer", "inbox", "composer", "workflow", "integration"]
 
@@ -17,7 +17,13 @@ function repoRoot() {
   return resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 }
 
-function buildPlatformLibrary(supportDir, releaseDir, env) {
+function buildPlatformLibrary(supportDir, releaseDir, env, ui) {
+  const flags = [
+    "-DAPRON_PALETTE=" + ["indigo", "teal", "ember"].indexOf(ui.accent),
+    "-DAPRON_TEXT_SIZE=" + (ui.reading === "large" ? 18 : 15),
+    "-DAPRON_PRIVATE_START=" + Number(ui.privateOnLaunch),
+    "-DAPRON_SLASH_SEARCH=" + Number(ui.slashSearch),
+  ]
   const windowM = join(supportDir, "window.m")
   const windowH = join(supportDir, "window.h")
   const mainC = join(supportDir, "main.c")
@@ -29,7 +35,7 @@ function buildPlatformLibrary(supportDir, releaseDir, env) {
   const mainO = join(releaseDir, "main.o")
   const platformLib = join(releaseDir, "libapron_platform.a")
 
-  execFileSync("clang", ["-Wall", "-O2", "-fobjc-arc", "-c", windowM, "-o", windowO], { env, stdio: "inherit" })
+  execFileSync("clang", ["-Wall", "-O2", "-fobjc-arc", ...flags, "-c", windowM, "-o", windowO], { env, stdio: "inherit" })
   execFileSync("clang", ["-O2", "-c", mainC, "-o", mainO], { env, stdio: "inherit" })
   execFileSync("ar", ["rcs", platformLib, windowO, mainO], { env, stdio: "inherit" })
 
@@ -137,7 +143,8 @@ export function buildNativeClient({
   }
 
   // Build ONE explicit shared platform library directly from clients/support/.
-  const platform = buildPlatformLibrary(join(root, "clients/support"), releaseDir, env)
+  const presentation = presentationFor(product)
+  const platform = buildPlatformLibrary(join(root, "clients/support"), releaseDir, env, presentation)
 
   const bundleDir = join(releaseDir, "Relay.app")
   const bundleContents = join(bundleDir, "Contents")
@@ -267,6 +274,7 @@ opt-level = "s"
 
   const version=(cmd,...args)=>execFileSync(cmd,args,{env,encoding:"utf8"}).trim()
   const toolchain={
+    presentation,
     platform:process.platform,architecture:process.arch, deploymentTarget:env.MACOSX_DEPLOYMENT_TARGET,
     sdk:version("xcrun","--sdk","macosx","--show-sdk-version"),
     clang:version("clang","--version").split("\n")[0],compiler:compilerName,compilerVersion,
