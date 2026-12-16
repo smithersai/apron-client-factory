@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "scope": "legacy-proposal-audit",
+  "replayable": false,
+  "manifest": "bc3550385bd29a023d40bc8bd158b0d552e48ad97c2f3701b1aa050df68e8b95",
+  "swift": {
+    "jobs": 30,
+    "authors": [
+      "claude-haiku-5-5"
+    ],
+    "dependencies": 66,
+    "normalizedOutputs": 30,
+    "implementationFiles": 10,
+    "shippedFilesMatchingProposal": 0
+  },
+  "rust": {
+    "jobs": 30,
+    "authors": [
+      "claude-haiku-5-5"
+    ],
+    "dependencies": 66,
+    "normalizedOutputs": 31,
+    "implementationFiles": 10,
+    "shippedFilesMatchingProposal": 0
+  }
+}

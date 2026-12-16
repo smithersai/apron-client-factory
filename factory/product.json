@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "product": "Apron Relay",
+  "protocol": "apron-v11",
+  "language": "swift",
+  "hostAbi": {
+    "triage": 1,
+    "exports": [
+      "apron_event",
+      "apron_free",
+      "apron_triage"
+    ],
+    "platformLibrary": "clients/support"
+  },
+  "features": {
+    "contracts": {
+      "summary": "Shared core state types, arbitrary-length decimal numeric ID ordering, UTF-8 lexicographical ordering, JSON helpers, and cross-module interfaces for the Apron v11 client core.",
+      "requirements": [
+        "Define the core state model holding rooms (keyed by room_id), messages (keyed globally by message_id), per-(message_id, user_id) reactions with log_id, per-(room_id, user_id) memberships with log_id, known user profiles (keyed by user_id), current authenticated user_id, and locally resolved message IDs.",
+        "Provide a pure arbitrary-length decimal string comparator so numeric IDs compare by mathematical value ('2' < '9' < '10' < '12' < '99' < '100' < '101' and 13-digit timestamps without 32-bit overflow).",
+        "Provide a pure UTF-8 byte-order string comparator so room_ids, member user_ids, reaction user_ids, and emojis sort deterministically across Swift and Rust ('+' < ':' < '@'; '110' < 'general'; '🎉' < '👍').",
+        "Keep contracts free of networking, AppKit UI, filesystem I/O, or C FFI globals; expose clean shared types and function signatures consumed by reducer, inbox, composer, workflow, and integration.",
+        "Host events use plain JSON dictionaries. State updates: reset=true, user=string, resolved=array of string IDs, drop=room ID string, frame=wire dictionary; any can co-occur. Return rooms (array of room objects with messages arrays) and inbox (flat array of full message dictionaries). Message has from.user_id. Keyboard {key: j or k, index: integer} returns {index: integer}. Composer {compose: text string, mode: string, target: message ID string, room: room ID string} returns {request: object}. Workflow {profile:true} returns {profile:{label,first,second,draft}}, {focus:array of messages} returns {ids:string array}.",
+        "No sibling feature module can use another sibling. Only integration can call all four. Shared helpers should preserve wire JSON objects exactly. Use explicit JSON dictionaries or serde_json::Value. Avoid custom Codable or nested optional values. Do not prescribe implementation of mutable feature policies."
+      ]
+    },
+    "reducer": {
+      "summary": "Authoritative Apron v11 protocol state machine for live frames, history pages, room_list/room_update, memberships, user updates, full-replacement message snapshots, tombstones, room moves, reactions, room drop, and deterministic projections.",
+      "requirements": [
+        "Accept Apron v11 wire frames with or without a 'jsonrpc' key; ignore error responses and unknown methods.",
+        "Process live notifications (method: 'message', 'reactions', 'room_update', 'user') and correlated result responses (result.rooms, result.joined, result.updated, result.memberships, result.messages, result.reactions) through one unified reducer.",
+        "Index messages globally by message_id so a higher numeric log_id with a different room_id re-homes the message to the new room, removes it from the source room, ignores older source-room snapshots, and keeps reactions following the message_id.",
+        "Apply full snapshot replacement on higher numeric log_id so omitted fields (body.format, body.embeds, reply_to, ext) disappear rather than merging.",
+        "Enforce tombstone permanence: a snapshot with deleted: true beats non-deleted content at equal or lower numeric log_id, can never be resurrected by stale or equal-log content, advances its log_id on a later deletion, strips body/reply_to/ext, and suppresses reactions from projection while retaining reaction state internally.",
+        "Track reactions per (message_id, user_id) with greatest numeric log_id winning; deduplicate each user's emoji set; treat [] as clearing that user's set while recording its log_id so older reactions stay ignored; retain reactions arriving before their message without creating an empty room; project active reactions grouped by UTF-8-sorted emoji with UTF-8-sorted user_ids and omit the 'reactions' key when empty or deleted.",
+        "Track room metadata (room_id, optional log_id, parent_room_id, title, description) with greatest numeric log_id winning (omitting latest_log_id and history_log_id from projected room objects), initial room members and log_id-ordered membership updates (joined: true/false), and partial user notifications (merging provided fields without erasing existing fields).",
+        "Handle drop-room by removing the named room, its memberships, and all messages currently homed in that room.",
+        "Project rooms sorted by UTF-8 room_id order, including every room that has metadata or at least one homed message; sort each room's messages numerically by message_id; omit 'members' when empty and sort present members by UTF-8 user_id order.",
+        "Wire details: notification params is the item itself. A reactions item contains message_id, log_id, room_id, reactions:[{from:{user_id}, emojis:[string]}]. Project only as reactions:[{emoji:string,user_ids:[string]}]. An initial joined room may include members:[{user_id,name,...}]. A memberships array contains {room_id,log_id,members:[{user:{user_id,name,...},joined:boolean}]}. Project members as user dictionaries. Room objects always include messages array, even if empty. Message snapshots keep from, log_id, room_id and message_id, including on deletion. Do not add default keys or nulls. For no-room Core frames default missing room_id to general."
+      ]
+    },
+    "inbox": {
+      "summary": "Cross-room unread inbox projection, triage priority ordering, resolved-ID exclusion, and J/K keyboard cursor clamping.",
+      "policy": {
+        "prioritizeMentions": false,
+        "excludeSelf": true,
+        "excludeResolved": true,
+        "notes": []
+      },
+      "requirements": [
+        "Collect all non-deleted projected messages across all rooms into one unified unread inbox list.",
+        "Exclude messages authored by the current authenticated user when user is non-empty, and exclude messages whose message_id is present in the locally resolved set.",
+        "Preserve deterministic numeric ascending message_id ordering (tie-broken by UTF-8 room_id) when prioritizeMentions is false.",
+        "When prioritizeMentions is true, rank unread messages that mention the current user (either user_id present in body.mentions OR case-insensitive '@' + user_id token in body.text not immediately followed by an ASCII letter, digit, or underscore) ahead of non-mention unread messages while strictly preserving numeric ascending message_id ordering within each priority group.",
+        "Implement J/K inbox cursor stepping: given key ('j' or 'k'), current index, and current inbox length N, return index 0 if N == 0, otherwise clamp index + 1 ('j') or index - 1 ('k') to [0, N - 1]."
+      ]
+    },
+    "composer": {
+      "summary": "Outgoing Apron v11 message request builder supporting plain sends, core-only servers without room_id, inline replies, and message edits.",
+      "requirements": [
+        "Given compose text, optional mode ('', 'Reply', or 'Edit'), optional target message_id, and optional room_id, construct the JSON object {'request': {...}}.",
+        "Always include body: {'text': text}.",
+        "Include room_id ONLY when room is a non-empty string (omit room_id completely for core-only servers).",
+        "When mode is 'Reply' and target is non-empty, include reply_to: {'message_id': target} and do not include message_id.",
+        "When mode is 'Edit' and target is non-empty, include message_id: target and do not include reply_to."
+      ]
+    },
+    "workflow": {
+      "summary": "Configurable focus filter and editable quick-reply draft workflow exposed via profile and focus events.",
+      "profile": {
+        "label": "On Call",
+        "triggers": [
+          "incident",
+          "outage"
+        ],
+        "draft": "I am investigating this now and will share an update shortly."
+      },
+      "requirements": [
+        "On {'profile': true}, return {'profile': {'label': label, 'first': triggers[0], 'second': triggers[1], 'draft': draft}} using the exact configured workflow profile values.",
+        "On {'focus': candidates}, evaluate each candidate {'message_id': id, 'body': {'text': text}} in input order and include its message_id in {'ids': [...]} when body.text case-insensitively contains any configured trigger substring.",
+        "Never send drafts automatically and always preserve the exact relative order of matching candidate message_ids (returning {'ids': []} for empty input)."
+      ]
+    },
+    "integration": {
+      "summary": "C ABI bridge exporting apron_event, apron_free, and apron_triage=1 to the shared Objective-C AppKit host library.",
+      "requirements": [
+        "Export exact C ABI symbols matching clients/support/window.h: apron_triage() returning 1, apron_event(const char *) returning a heap-allocated UTF-8 JSON C string, and apron_free(char *) freeing strings allocated by apron_event.",
+        "Maintain the in-memory ClientState safely across calls on the host main queue.",
+        "Dispatch incoming JSON events cleanly: 'profile' -> workflow profile; 'focus' -> workflow focus filter; 'compose' -> composer request; 'key' -> inbox cursor step using current projected inbox length; state events ('reset', 'user', 'resolved', 'drop', 'frame' — supporting combined keys such as {'reset': true, 'user': 'self'} in one event) -> apply reset first, then user/resolved/drop/frame, then return {'rooms': ..., 'inbox': ...}.",
+        "Handle null C string pointers or malformed JSON safely without crashing, returning '{}'."
+      ]
+    }
+  }
+}

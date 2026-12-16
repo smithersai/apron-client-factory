@@ -1,0 +1,238 @@
+// Real Smithers Flow & Action DAG for the Apron Software Factory.
+// Compiles cleanly with vibelang@0.0.13 against @smthrs/flow and @smthrs/plan.
+import { Action, Flow } from "@smthrs/flow"
+import { FileSet, Node } from "@smthrs/plan"
+import { Schema } from "effect"
+
+export const FACTORY_VERSION = "apron-factory/v1"
+
+export const TargetLanguage = Schema.Literals(["swift", "rust"])
+export type TargetLanguage = typeof TargetLanguage.Type
+
+export const StepId = Schema.Literals([
+  "spec",
+  "contracts",
+  "reducer",
+  "inbox",
+  "composer",
+  "workflow",
+  "integration",
+])
+export type StepId = typeof StepId.Type
+
+export const StepResult = Schema.Struct({
+  stepId: StepId,
+  action: Schema.String,
+  stepKey: Schema.String,
+  path: Schema.String,
+  sha256: Schema.String,
+  cache: Schema.Literals(["hit", "miss"]),
+  elapsedMs: Schema.Number,
+  model: Schema.String,
+  originExecutionId: Schema.String,
+})
+export type StepResult = typeof StepResult.Type
+
+export interface StepDefinition {
+  readonly id: StepId
+  readonly actionName: string
+  readonly path: string
+  readonly reads: readonly string[]
+  readonly writes: readonly string[]
+  readonly dependsOn: readonly StepId[]
+  readonly languageDependent: boolean
+  readonly usesHostAbi: boolean
+  readonly role: "spec" | "contract" | "implementation" | "integration"
+}
+
+export function extensionFor(language: TargetLanguage): string {
+  return language === "swift" ? "swift" : "rs"
+}
+
+export function stepDefinitions(language: TargetLanguage): readonly StepDefinition[] {
+  const ext = extensionFor(language)
+  const specPath = "spec/architecture.md"
+  const contractsPath = "src/contracts." + ext
+  const reducerPath = "src/reducer." + ext
+  const inboxPath = "src/inbox." + ext
+  const composerPath = "src/composer." + ext
+  const workflowPath = "src/workflow." + ext
+  const integrationPath = "src/integration." + ext
+
+  return [
+    {
+      id: "spec",
+      actionName: "ApronFactory/spec",
+      path: specPath,
+      reads: [],
+      writes: [specPath],
+      dependsOn: [],
+      languageDependent: false,
+      usesHostAbi: true,
+      role: "spec",
+    },
+    {
+      id: "contracts",
+      actionName: "ApronFactory/contracts",
+      path: contractsPath,
+      reads: [specPath],
+      writes: [contractsPath],
+      dependsOn: ["spec"],
+      languageDependent: true,
+      usesHostAbi: false,
+      role: "contract",
+    },
+    {
+      id: "reducer",
+      actionName: "ApronFactory/reducer",
+      path: reducerPath,
+      reads: [specPath, contractsPath],
+      writes: [reducerPath],
+      dependsOn: ["spec", "contracts"],
+      languageDependent: true,
+      usesHostAbi: false,
+      role: "implementation",
+    },
+    {
+      id: "inbox",
+      actionName: "ApronFactory/inbox",
+      path: inboxPath,
+      reads: [specPath, contractsPath],
+      writes: [inboxPath],
+      dependsOn: ["spec", "contracts"],
+      languageDependent: true,
+      usesHostAbi: false,
+      role: "implementation",
+    },
+    {
+      id: "composer",
+      actionName: "ApronFactory/composer",
+      path: composerPath,
+      reads: [specPath, contractsPath],
+      writes: [composerPath],
+      dependsOn: ["spec", "contracts"],
+      languageDependent: true,
+      usesHostAbi: false,
+      role: "implementation",
+    },
+    {
+      id: "workflow",
+      actionName: "ApronFactory/workflow",
+      path: workflowPath,
+      reads: [specPath, contractsPath],
+      writes: [workflowPath],
+      dependsOn: ["spec", "contracts"],
+      languageDependent: true,
+      usesHostAbi: false,
+      role: "implementation",
+    },
+    {
+      id: "integration",
+      actionName: "ApronFactory/integration",
+      path: integrationPath,
+      reads: [specPath, contractsPath, reducerPath, inboxPath, composerPath, workflowPath],
+      writes: [integrationPath],
+      dependsOn: ["spec", "contracts", "reducer", "inbox", "composer", "workflow"],
+      languageDependent: true,
+      usesHostAbi: true,
+      role: "integration",
+    },
+  ]
+}
+
+function declareStep(step: StepDefinition) {
+  return Action.withCache(
+    Action.make(step.actionName, {
+      implementationVersion: FACTORY_VERSION,
+      tier: "sealed",
+      payload: { stepId: StepId },
+      success: StepResult,
+      error: Schema.String,
+      effects: {
+        reads: [...step.reads],
+        writes: [...step.writes],
+        tier: "sealed",
+        mode: "expected",
+        onConflict: "serialize",
+      },
+      fileBoundary: {
+        readSet: step.reads.map((file) => FileSet.Glob.make({ include: [file] })),
+        writeSet: [...step.writes],
+        boundaryMode: "hard",
+      },
+    }),
+    { scope: "shared" },
+  )
+}
+
+export function buildFactory(language: TargetLanguage) {
+  const steps = stepDefinitions(language)
+  const specStep = steps[0]!
+  const contractsStep = steps[1]!
+  const reducerStep = steps[2]!
+  const inboxStep = steps[3]!
+  const composerStep = steps[4]!
+  const workflowStep = steps[5]!
+  const integrationStep = steps[6]!
+
+  const specAction = declareStep(specStep)
+  const contractsAction = declareStep(contractsStep)
+  const reducerAction = declareStep(reducerStep)
+  const inboxAction = declareStep(inboxStep)
+  const composerAction = declareStep(composerStep)
+  const workflowAction = declareStep(workflowStep)
+  const integrationAction = declareStep(integrationStep)
+
+  const actions = {
+    spec: specAction,
+    contracts: contractsAction,
+    reducer: reducerAction,
+    inbox: inboxAction,
+    composer: composerAction,
+    workflow: workflowAction,
+    integration: integrationAction,
+  } as const
+
+  const outputs = steps.flatMap((step) => step.writes)
+
+  // Real parallel DAG:
+  //   spec (language-independent)
+  //     -> contracts (language-specific)
+  //       -> Node.all({ reducer, inbox, composer, workflow })  [true parallel fan-out]
+  //         -> integration (C ABI bridge)
+  const flow = Flow.make("ApronFactory/Build", {
+    description: "Generate a verified native Apron Relay core from product intent in Swift or Rust.",
+    payload: {},
+    success: StepResult,
+    error: Schema.String,
+    effects: {
+      reads: outputs,
+      writes: outputs,
+      tier: "sealed",
+      mode: "expected",
+      onConflict: "serialize",
+    },
+    body: Node.capture({ language, steps, version: FACTORY_VERSION }, () =>
+      specAction.call({ stepId: "spec" }).pipe(
+        Node.andThen(contractsAction.call({ stepId: "contracts" })),
+        Node.andThen(
+          Node.all({
+            reducer: reducerAction.call({ stepId: "reducer" }),
+            inbox: inboxAction.call({ stepId: "inbox" }),
+            composer: composerAction.call({ stepId: "composer" }),
+            workflow: workflowAction.call({ stepId: "workflow" }),
+          }),
+        ),
+        Node.andThen(integrationAction.call({ stepId: "integration" })),
+      )),
+  })
+
+  return {
+    version: FACTORY_VERSION,
+    language,
+    steps,
+    actions,
+    outputs,
+    flow,
+  }
+}

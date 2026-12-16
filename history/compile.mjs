@@ -17,5 +17,5 @@ execFileSync("node_modules/.bin/vibelang", ["-p", "agent.json"], { stdio: "inher
 for (const name of ["parallel", "apron", "apron-custom"]) {
   copyFileSync("../" + name + ".vibe", ".vibe/source/" + name + ".vibe")
 }
-copyFileSync("native/custom/Customize.vibe", ".vibe/source/Customize.vibe")
+copyFileSync("../factory/ApronFactory.vibe", ".vibe/source/ApronFactory.vibe")
 execFileSync("node_modules/.bin/vibelang", ["-p", "tsconfig.json"], { stdio: "inherit" })
