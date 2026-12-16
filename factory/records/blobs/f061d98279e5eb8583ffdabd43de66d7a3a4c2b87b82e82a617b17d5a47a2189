@@ -1,0 +1,287 @@
+import Foundation
+
+func reduceEvent(_ event: JSONObject, state: inout ClientState) -> [JSONObject] {
+    if jsonBool(event, "reset") == true {
+        state = ClientState()
+    }
+    if let userId = jsonString(event, "user") {
+        state.user_id = userId
+    }
+    if let resolved = jsonStringArray(event, "resolved") {
+        state.resolved = Set(resolved)
+    }
+    if let dropRoomId = jsonString(event, "drop"), !dropRoomId.isEmpty {
+        state.rooms.removeValue(forKey: dropRoomId)
+        state.memberships.removeValue(forKey: dropRoomId)
+        state.messages = state.messages.filter {
+            (jsonString($0.value, "room_id") ?? "general") != dropRoomId
+        }
+    }
+    if let frame = jsonObject(event, "frame") {
+        processFrame(frame, state: &state)
+    }
+    return projectRooms(state)
+}
+
+private func processFrame(_ frame: JSONObject, state: inout ClientState) {
+    if let err = frame["error"], !(err is NSNull) { return }
+
+    if let method = jsonString(frame, "method") {
+        guard let params = jsonObject(frame, "params") else { return }
+        switch method {
+        case "message":
+            applyMessage(params, state: &state)
+        case "reactions":
+            applyReactions(params, state: &state)
+        case "room_update":
+            applyChangeSet(params, state: &state)
+        case "user":
+            applyUser(params, state: &state)
+        default:
+            break
+        }
+    } else if let result = jsonObject(frame, "result") {
+        applyChangeSet(result, state: &state)
+    }
+}
+
+private func applyChangeSet(_ changeSet: JSONObject, state: inout ClientState) {
+    if let rooms = jsonArray(changeSet, "rooms") {
+        for room in rooms { applyRoom(room, state: &state) }
+    }
+    if let joined = jsonArray(changeSet, "joined") {
+        for room in joined { applyRoom(room, state: &state) }
+    }
+    if let updated = jsonArray(changeSet, "updated") {
+        for room in updated { applyRoom(room, state: &state) }
+    }
+    if let memberships = jsonArray(changeSet, "memberships") {
+        for batch in memberships { applyMembershipBatch(batch, state: &state) }
+    }
+    if let messages = jsonArray(changeSet, "messages") {
+        for message in messages { applyMessage(message, state: &state) }
+    }
+    if let reactions = jsonArray(changeSet, "reactions") {
+        for item in reactions { applyReactions(item, state: &state) }
+    }
+}
+
+private func applyRoom(_ room: JSONObject, state: inout ClientState) {
+    guard let roomId = idString(room, "room_id"), !roomId.isEmpty else { return }
+    let roomLogId = idString(room, "log_id")
+    let existingLogId = state.rooms[roomId].flatMap { idString($0, "log_id") }
+
+    if shouldReplace(existingLogId: existingLogId, incomingLogId: roomLogId) {
+        var cleaned = sanitizedObject(room, omitting: ["latest_log_id", "history_log_id", "members", "messages"])
+        cleaned["room_id"] = roomId
+        state.rooms[roomId] = cleaned
+    }
+
+    if let members = jsonArray(room, "members") {
+        for entry in members {
+            if let userObj = jsonObject(entry, "user") {
+                guard let userId = idString(userObj, "user_id"), !userId.isEmpty else { continue }
+                let joined = jsonBool(entry, "joined") ?? true
+                let logId = idString(entry, "log_id") ?? roomLogId
+                applyMembership(roomId: roomId, userId: userId, user: userObj, joined: joined, logId: logId, state: &state)
+            } else if let userId = idString(entry, "user_id"), !userId.isEmpty {
+                let joined = jsonBool(entry, "joined") ?? true
+                applyMembership(roomId: roomId, userId: userId, user: entry, joined: joined, logId: roomLogId, state: &state)
+            }
+        }
+    }
+
+    if let messages = jsonArray(room, "messages") {
+        for msg in messages {
+            applyMessage(msg, defaultRoomId: roomId, state: &state)
+        }
+    }
+}
+
+private func applyMembershipBatch(_ batch: JSONObject, state: inout ClientState) {
+    guard let roomId = idString(batch, "room_id"), !roomId.isEmpty else { return }
+    let batchLogId = idString(batch, "log_id")
+    guard let members = jsonArray(batch, "members") else { return }
+
+    for entry in members {
+        let userObj = jsonObject(entry, "user") ?? entry
+        guard let userId = idString(userObj, "user_id"), !userId.isEmpty else { continue }
+        let joined = jsonBool(entry, "joined") ?? true
+        let logId = idString(entry, "log_id") ?? batchLogId
+        applyMembership(roomId: roomId, userId: userId, user: userObj, joined: joined, logId: logId, state: &state)
+    }
+}
+
+private func applyMembership(
+    roomId: String,
+    userId: String,
+    user: JSONObject,
+    joined: Bool,
+    logId: String?,
+    state: inout ClientState
+) {
+    let existingLogId = state.memberships[roomId]?[userId].flatMap { idString($0, "log_id") }
+    guard shouldReplace(existingLogId: existingLogId, incomingLogId: logId) else { return }
+
+    mergeProfile(userId: userId, fields: user, state: &state)
+    var record: JSONObject = [
+        "joined": joined,
+        "user": state.profiles[userId] ?? sanitizedObject(user)
+    ]
+    if let logId {
+        record["log_id"] = logId
+    }
+    var roomMemberships = state.memberships[roomId] ?? [:]
+    roomMemberships[userId] = record
+    state.memberships[roomId] = roomMemberships
+}
+
+private func applyUser(_ item: JSONObject, state: inout ClientState) {
+    guard let userId = idString(item, "user_id"), !userId.isEmpty else { return }
+    mergeProfile(userId: userId, fields: item, state: &state)
+}
+
+private func mergeProfile(userId: String, fields: JSONObject, state: inout ClientState) {
+    var profile = state.profiles[userId] ?? [:]
+    for (key, value) in fields where !(value is NSNull) {
+        profile[key] = value
+    }
+    profile["user_id"] = userId
+    state.profiles[userId] = profile
+}
+
+private func applyMessage(_ msg: JSONObject, defaultRoomId: String = "general", state: inout ClientState) {
+    guard let messageId = idString(msg, "message_id"), !messageId.isEmpty else { return }
+    let rawRoomId = idString(msg, "room_id")
+    let roomId = rawRoomId.flatMap { $0.isEmpty ? nil : $0 } ?? defaultRoomId
+    let incomingLogId = idString(msg, "log_id")
+    let incomingDeleted = jsonBool(msg, "deleted") == true
+
+    let existing = state.messages[messageId]
+    let existingLogId = existing.flatMap { idString($0, "log_id") }
+    let existingDeleted = existing.flatMap { jsonBool($0, "deleted") } == true
+
+    if existingDeleted {
+        guard incomingDeleted, shouldReplace(existingLogId: existingLogId, incomingLogId: incomingLogId) else { return }
+    } else if !incomingDeleted, existing != nil {
+        guard shouldReplace(existingLogId: existingLogId, incomingLogId: incomingLogId) else { return }
+    }
+
+    let omitted: Set<String> = incomingDeleted ? ["body", "reply_to", "ext", "reactions"] : ["reactions"]
+    var sanitized = sanitizedObject(msg, omitting: omitted)
+    sanitized["message_id"] = messageId
+    sanitized["room_id"] = roomId
+    if incomingDeleted {
+        sanitized["deleted"] = true
+    }
+    state.messages[messageId] = sanitized
+}
+
+private func applyReactions(_ item: JSONObject, state: inout ClientState) {
+    guard let messageId = idString(item, "message_id"), !messageId.isEmpty else { return }
+    guard let entries = jsonArray(item, "reactions") else { return }
+    let logId = idString(item, "log_id")
+
+    var byUser = state.reactions[messageId] ?? [:]
+    for entry in entries {
+        let userId = jsonObject(entry, "from").flatMap { idString($0, "user_id") } ?? idString(entry, "user_id")
+        guard let userId, !userId.isEmpty else { continue }
+
+        let existingLogId = byUser[userId].flatMap { idString($0, "log_id") }
+        guard shouldReplace(existingLogId: existingLogId, incomingLogId: logId) else { continue }
+
+        let rawEmojis = jsonStringArray(entry, "emojis") ?? []
+        var seen = Set<String>()
+        var deduped: [String] = []
+        for emoji in rawEmojis where seen.insert(emoji).inserted {
+            deduped.append(emoji)
+        }
+
+        var record: JSONObject = ["emojis": deduped]
+        if let logId {
+            record["log_id"] = logId
+        }
+        byUser[userId] = record
+    }
+    state.reactions[messageId] = byUser
+}
+
+private func projectRooms(_ state: ClientState) -> [JSONObject] {
+    var messagesByRoom: [String: [JSONObject]] = [:]
+    for (messageId, rawMsg) in state.messages {
+        let roomId = jsonString(rawMsg, "room_id") ?? "general"
+        var msg = rawMsg
+        if jsonBool(msg, "deleted") != true, let reactions = projectReactions(for: messageId, state: state) {
+            msg["reactions"] = reactions
+        }
+        messagesByRoom[roomId, default: []].append(msg)
+    }
+
+    let roomIds = Set(state.rooms.keys).union(messagesByRoom.keys).sorted {
+        compareUtf8($0, $1) == .orderedAscending
+    }
+
+    return roomIds.map { roomId in
+        var roomObj = state.rooms[roomId] ?? [:]
+        roomObj["room_id"] = roomId
+
+        let sortedMessages = (messagesByRoom[roomId] ?? []).sorted { lhs, rhs in
+            let lId = idString(lhs, "message_id") ?? ""
+            let rId = idString(rhs, "message_id") ?? ""
+            return compareNumericId(lId, rId) == .orderedAscending
+        }
+        roomObj["messages"] = sortedMessages
+
+        let joinedUserIds = (state.memberships[roomId] ?? [:]).compactMap { userId, entry -> String? in
+            jsonBool(entry, "joined") == true ? userId : nil
+        }.sorted { compareUtf8($0, $1) == .orderedAscending }
+
+        if !joinedUserIds.isEmpty {
+            roomObj["members"] = joinedUserIds.map { userId in
+                if let profile = state.profiles[userId] { return profile }
+                if let entry = state.memberships[roomId]?[userId], let user = jsonObject(entry, "user") { return user }
+                return ["user_id": userId]
+            }
+        }
+
+        return roomObj
+    }
+}
+
+private func projectReactions(for messageId: String, state: ClientState) -> [JSONObject]? {
+    guard let byUser = state.reactions[messageId], !byUser.isEmpty else { return nil }
+    var byEmoji: [String: [String]] = [:]
+    for (userId, record) in byUser {
+        guard let emojis = jsonStringArray(record, "emojis") else { continue }
+        for emoji in emojis {
+            byEmoji[emoji, default: []].append(userId)
+        }
+    }
+    guard !byEmoji.isEmpty else { return nil }
+
+    let sortedEmojis = byEmoji.keys.sorted { compareUtf8($0, $1) == .orderedAscending }
+    return sortedEmojis.map { emoji in
+        let sortedUsers = (byEmoji[emoji] ?? []).sorted { compareUtf8($0, $1) == .orderedAscending }
+        return ["emoji": emoji, "user_ids": sortedUsers]
+    }
+}
+
+private func shouldReplace(existingLogId: String?, incomingLogId: String?) -> Bool {
+    guard let incomingLogId else { return existingLogId == nil }
+    guard let existingLogId else { return true }
+    return compareNumericId(incomingLogId, existingLogId) == .orderedDescending
+}
+
+private func idString(_ obj: JSONObject, _ key: String) -> String? {
+    if let s = jsonString(obj, key) { return s }
+    if let n = jsonInt(obj, key) { return String(n) }
+    return nil
+}
+
+private func sanitizedObject(_ obj: JSONObject, omitting keysToOmit: Set<String> = []) -> JSONObject {
+    var result: JSONObject = [:]
+    for (key, value) in obj where !keysToOmit.contains(key) && !(value is NSNull) {
+        result[key] = value
+    }
+    return result
+}

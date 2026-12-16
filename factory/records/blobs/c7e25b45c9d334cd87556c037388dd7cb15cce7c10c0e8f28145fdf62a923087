@@ -1,0 +1,457 @@
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::contracts::*;
+
+/// Applies a host event (`reset`, `user`, `resolved`, `drop`, `frame`) to `ClientState`
+/// in deterministic order and returns the projected `rooms` array.
+pub fn apply_event(state: &mut ClientState, event: &JsonMap) -> Vec<Value> {
+    if json_bool(event, "reset") == Some(true) {
+        *state = ClientState::default();
+    }
+    if let Some(user_id) = json_id(event, "user") {
+        state.user_id = user_id;
+    }
+    if let Some(resolved) = json_arr(event, "resolved") {
+        state.resolved.clear();
+        for item in resolved {
+            if let Some(id) = value_id(item) {
+                state.resolved.insert(id);
+            }
+        }
+    }
+    if let Some(room_id) = json_id(event, "drop").filter(|s| !s.is_empty()) {
+        drop_room(state, &room_id);
+    }
+    if let Some(frame) = json_obj(event, "frame") {
+        apply_frame(state, frame);
+    }
+    project_rooms(state)
+}
+
+fn value_id(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+fn is_newer_log(cur: Option<&str>, inc: Option<&str>, allow_both_none: bool) -> bool {
+    match (cur, inc) {
+        (Some(c), Some(i)) => compare_numeric_id(i, c) == Ordering::Greater,
+        (Some(_), None) => false,
+        (None, Some(_)) => true,
+        (None, None) => allow_both_none,
+    }
+}
+
+fn merge_non_null(dst: &mut JsonMap, patch: &JsonMap) {
+    for (k, v) in patch {
+        if !v.is_null() {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+fn drop_room(state: &mut ClientState, room_id: &str) {
+    state.rooms.remove(room_id);
+    state.memberships.remove(room_id);
+    let mut dropped_msgs = Vec::new();
+    state.messages.retain(|msg_id, msg| {
+        let home = json_id(msg, "room_id")
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "general".to_string());
+        if home == room_id {
+            dropped_msgs.push(msg_id.clone());
+            false
+        } else {
+            true
+        }
+    });
+    for msg_id in dropped_msgs {
+        state.reactions.remove(&msg_id);
+    }
+}
+
+fn apply_frame(state: &mut ClientState, frame: &JsonMap) {
+    if let Some(err) = frame.get("error") {
+        if !err.is_null() {
+            return;
+        }
+    }
+    if let Some(method) = json_str(frame, "method") {
+        let Some(params) = json_obj(frame, "params") else {
+            return;
+        };
+        match method {
+            "message" => apply_message(state, params),
+            "reactions" => apply_reactions(state, params),
+            "room_update" => apply_change_set(state, params),
+            "user" => apply_user(state, params),
+            _ => {}
+        }
+        return;
+    }
+    if let Some(result) = json_obj(frame, "result") {
+        apply_change_set(state, result);
+    }
+}
+
+fn apply_change_set(state: &mut ClientState, set: &JsonMap) {
+    for key in ["rooms", "joined", "updated"] {
+        if let Some(arr) = json_arr(set, key) {
+            for item in arr {
+                if let Some(room) = item.as_object() {
+                    apply_room(state, room);
+                }
+            }
+        }
+    }
+    if let Some(batches) = json_arr(set, "memberships") {
+        for item in batches {
+            if let Some(batch) = item.as_object() {
+                apply_membership_batch(state, batch);
+            }
+        }
+    }
+    if let Some(messages) = json_arr(set, "messages") {
+        for item in messages {
+            if let Some(msg) = item.as_object() {
+                apply_message(state, msg);
+            }
+        }
+    }
+    if let Some(reactions) = json_arr(set, "reactions") {
+        for item in reactions {
+            if let Some(rxn) = item.as_object() {
+                apply_reactions(state, rxn);
+            }
+        }
+    }
+}
+
+fn apply_room(state: &mut ClientState, raw: &JsonMap) {
+    let Some(room_id) = json_id(raw, "room_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let incoming_log = json_id(raw, "log_id");
+    let cur_log = state.rooms.get(&room_id).and_then(|r| json_id(r, "log_id"));
+
+    if is_newer_log(cur_log.as_deref(), incoming_log.as_deref(), true) {
+        let mut meta = JsonMap::new();
+        meta.insert("room_id".to_string(), Value::String(room_id.clone()));
+        if let Some(log_id) = incoming_log.as_ref() {
+            meta.insert("log_id".to_string(), Value::String(log_id.clone()));
+        }
+        if let Some(parent) = json_id(raw, "parent_room_id").filter(|s| !s.is_empty()) {
+            meta.insert("parent_room_id".to_string(), Value::String(parent));
+        }
+        for key in ["title", "description"] {
+            if let Some(val) = raw.get(key) {
+                if !val.is_null() {
+                    meta.insert(key.to_string(), val.clone());
+                }
+            }
+        }
+        state.rooms.insert(room_id.clone(), meta);
+    }
+
+    if let Some(members) = json_arr(raw, "members") {
+        for item in members {
+            if let Some(user_obj) = item.as_object() {
+                upsert_member(state, &room_id, incoming_log.as_deref(), user_obj, true);
+            }
+        }
+    }
+}
+
+fn apply_membership_batch(state: &mut ClientState, batch: &JsonMap) {
+    let Some(room_id) = json_id(batch, "room_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let batch_log = json_id(batch, "log_id");
+    let Some(members) = json_arr(batch, "members") else {
+        return;
+    };
+    for item in members {
+        let Some(entry) = item.as_object() else {
+            continue;
+        };
+        let Some(joined) = json_bool(entry, "joined") else {
+            continue;
+        };
+        let entry_log = json_id(entry, "log_id").or_else(|| batch_log.clone());
+        let user_obj = json_obj(entry, "user").unwrap_or(entry);
+        upsert_member(state, &room_id, entry_log.as_deref(), user_obj, joined);
+    }
+}
+
+fn upsert_member(
+    state: &mut ClientState,
+    room_id: &str,
+    incoming_log: Option<&str>,
+    user_obj: &JsonMap,
+    joined: bool,
+) {
+    let Some(user_id) = json_id(user_obj, "user_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let room_members = state.memberships.entry(room_id.to_string()).or_default();
+    let cur_log = room_members.get(&user_id).and_then(|m| json_id(m, "log_id"));
+    if !is_newer_log(cur_log.as_deref(), incoming_log, true) {
+        return;
+    }
+
+    let mut clean_user = JsonMap::new();
+    merge_non_null(&mut clean_user, user_obj);
+    clean_user.insert("user_id".to_string(), Value::String(user_id.clone()));
+
+    let profile = state.profiles.entry(user_id.clone()).or_default();
+    merge_non_null(profile, &clean_user);
+
+    let mut membership = JsonMap::new();
+    if let Some(log_id) = incoming_log {
+        membership.insert("log_id".to_string(), Value::String(log_id.to_string()));
+    }
+    membership.insert("joined".to_string(), Value::Bool(joined));
+    membership.insert("user".to_string(), Value::Object(clean_user));
+    room_members.insert(user_id, membership);
+}
+
+fn apply_user(state: &mut ClientState, params: &JsonMap) {
+    let Some(user_id) = json_id(params, "user_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let profile = state.profiles.entry(user_id.clone()).or_default();
+    merge_non_null(profile, params);
+    profile.insert("user_id".to_string(), Value::String(user_id));
+}
+
+fn apply_message(state: &mut ClientState, raw: &JsonMap) {
+    let Some(message_id) = json_id(raw, "message_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let incoming_log = json_id(raw, "log_id");
+    let incoming_deleted = json_bool(raw, "deleted") == Some(true);
+
+    let (existing_deleted, existing_log, existing_room, existing_from) =
+        match state.messages.get(&message_id) {
+            Some(cur) => (
+                json_bool(cur, "deleted") == Some(true),
+                json_id(cur, "log_id"),
+                json_id(cur, "room_id"),
+                cur.get("from").filter(|v| !v.is_null()).cloned(),
+            ),
+            None => (false, None, None, None),
+        };
+
+    // Tombstones remain immutable against live bodies and advance only on strictly newer deletions.
+    if existing_deleted {
+        if !incoming_deleted
+            || !is_newer_log(existing_log.as_deref(), incoming_log.as_deref(), false)
+        {
+            return;
+        }
+    } else if !incoming_deleted
+        && !is_newer_log(
+            existing_log.as_deref(),
+            incoming_log.as_deref(),
+            state.messages.get(&message_id).is_none(),
+        )
+    {
+        return;
+    }
+
+    let room_id = json_id(raw, "room_id")
+        .filter(|s| !s.is_empty())
+        .or(existing_room)
+        .unwrap_or_else(|| "general".to_string());
+
+    let mut stored = JsonMap::new();
+    for (k, v) in raw {
+        if v.is_null() || k == "reactions" {
+            continue;
+        }
+        if incoming_deleted && matches!(k.as_str(), "body" | "reply_to" | "ext") {
+            continue;
+        }
+        stored.insert(k.clone(), v.clone());
+    }
+    stored.insert("message_id".to_string(), Value::String(message_id.clone()));
+    if let Some(log_id) = incoming_log {
+        stored.insert("log_id".to_string(), Value::String(log_id));
+    }
+    stored.insert("room_id".to_string(), Value::String(room_id));
+    if incoming_deleted {
+        if !stored.contains_key("from") {
+            if let Some(from) = existing_from {
+                stored.insert("from".to_string(), from);
+            }
+        }
+        stored.insert("deleted".to_string(), Value::Bool(true));
+    }
+    state.messages.insert(message_id, stored);
+}
+
+fn apply_reactions(state: &mut ClientState, item: &JsonMap) {
+    let Some(message_id) = json_id(item, "message_id").filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let item_log = json_id(item, "log_id");
+    let Some(entries) = json_arr(item, "reactions") else {
+        return;
+    };
+    let msg_rxns = state.reactions.entry(message_id).or_default();
+    for entry_val in entries {
+        let Some(entry) = entry_val.as_object() else {
+            continue;
+        };
+        let Some(user_id) = json_obj(entry, "from")
+            .and_then(|f| json_id(f, "user_id"))
+            .or_else(|| json_id(entry, "user_id"))
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let entry_log = json_id(entry, "log_id").or_else(|| item_log.clone());
+        let cur_log = msg_rxns.get(&user_id).and_then(|r| json_id(r, "log_id"));
+        if !is_newer_log(cur_log.as_deref(), entry_log.as_deref(), true) {
+            continue;
+        }
+
+        let mut emojis = BTreeSet::new();
+        if let Some(arr) = json_arr(entry, "emojis") {
+            for e in arr {
+                if let Some(s) = e.as_str() {
+                    emojis.insert(s.to_string());
+                }
+            }
+        }
+        let mut rec = JsonMap::new();
+        if let Some(log_id) = entry_log {
+            rec.insert("log_id".to_string(), Value::String(log_id));
+        }
+        rec.insert(
+            "emojis".to_string(),
+            Value::Array(emojis.into_iter().map(Value::String).collect()),
+        );
+        msg_rxns.insert(user_id, rec);
+    }
+}
+
+fn project_rooms(state: &ClientState) -> Vec<Value> {
+    let mut msgs_by_room: BTreeMap<String, Vec<JsonMap>> = BTreeMap::new();
+    for msg in state.messages.values() {
+        let room_id = json_id(msg, "room_id")
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "general".to_string());
+        let mut projected = msg.clone();
+        projected.remove("reactions");
+        if json_bool(&projected, "deleted") != Some(true) {
+            if let Some(msg_id) = json_id(&projected, "message_id") {
+                let rxns = project_reactions(state, &msg_id);
+                if !rxns.is_empty() {
+                    projected.insert("reactions".to_string(), Value::Array(rxns));
+                }
+            }
+        }
+        msgs_by_room.entry(room_id).or_default().push(projected);
+    }
+
+    let mut room_ids: BTreeSet<String> = state.rooms.keys().cloned().collect();
+    room_ids.extend(msgs_by_room.keys().cloned());
+
+    let mut sorted_rooms: Vec<String> = room_ids.into_iter().collect();
+    sorted_rooms.sort_by(|a, b| compare_utf8(a, b));
+
+    sorted_rooms
+        .into_iter()
+        .map(|room_id| {
+            let mut room = state.rooms.get(&room_id).cloned().unwrap_or_default();
+            room.insert("room_id".to_string(), Value::String(room_id.clone()));
+
+            let mut msgs = msgs_by_room.remove(&room_id).unwrap_or_default();
+            msgs.sort_by(|a, b| {
+                let ia = json_id(a, "message_id").unwrap_or_default();
+                let ib = json_id(b, "message_id").unwrap_or_default();
+                compare_numeric_id(&ia, &ib)
+            });
+            room.insert(
+                "messages".to_string(),
+                Value::Array(msgs.into_iter().map(Value::Object).collect()),
+            );
+
+            let members = project_members(state, &room_id);
+            if !members.is_empty() {
+                room.insert("members".to_string(), Value::Array(members));
+            }
+            Value::Object(room)
+        })
+        .collect()
+}
+
+fn project_members(state: &ClientState, room_id: &str) -> Vec<Value> {
+    let Some(room_members) = state.memberships.get(room_id) else {
+        return Vec::new();
+    };
+    let mut user_ids: Vec<&String> = room_members
+        .iter()
+        .filter(|(_, mem)| json_bool(mem, "joined") == Some(true))
+        .map(|(uid, _)| uid)
+        .collect();
+    user_ids.sort_by(|a, b| compare_utf8(a, b));
+
+    user_ids
+        .into_iter()
+        .map(|uid| {
+            let mem = &room_members[uid];
+            let mut user_dict = json_obj(mem, "user").cloned().unwrap_or_default();
+            if let Some(profile) = state.profiles.get(uid) {
+                merge_non_null(&mut user_dict, profile);
+            }
+            user_dict.insert("user_id".to_string(), Value::String(uid.clone()));
+            Value::Object(user_dict)
+        })
+        .collect()
+}
+
+fn project_reactions(state: &ClientState, message_id: &str) -> Vec<Value> {
+    let Some(by_user) = state.reactions.get(message_id) else {
+        return Vec::new();
+    };
+    let mut by_emoji: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (uid, rec) in by_user {
+        if let Some(emojis) = json_arr(rec, "emojis") {
+            for e in emojis {
+                if let Some(emoji) = e.as_str() {
+                    by_emoji
+                        .entry(emoji.to_string())
+                        .or_default()
+                        .insert(uid.clone());
+                }
+            }
+        }
+    }
+    let mut emojis: Vec<String> = by_emoji.keys().cloned().collect();
+    emojis.sort_by(|a, b| compare_utf8(a, b));
+
+    emojis
+        .into_iter()
+        .filter_map(|emoji| {
+            let uids_set = by_emoji.remove(&emoji)?;
+            if uids_set.is_empty() {
+                return None;
+            }
+            let mut uids: Vec<String> = uids_set.into_iter().collect();
+            uids.sort_by(|a, b| compare_utf8(a, b));
+            let mut item = JsonMap::new();
+            item.insert("emoji".to_string(), Value::String(emoji));
+            item.insert(
+                "user_ids".to_string(),
+                Value::Array(uids.into_iter().map(Value::String).collect()),
+            );
+            Some(Value::Object(item))
+        })
+        .collect()
+}

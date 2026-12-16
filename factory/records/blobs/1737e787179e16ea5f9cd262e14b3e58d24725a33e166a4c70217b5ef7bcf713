@@ -1,0 +1,62 @@
+use crate::contracts::{json_id, json_obj, json_str, ClientState, JsonMap, Value};
+
+struct WorkflowProfile {
+    label: &'static str,
+    triggers: [&'static str; 2],
+    draft: &'static str,
+}
+
+const ACTIVE_PROFILE: WorkflowProfile = WorkflowProfile {
+    label: "On Call",
+    triggers: ["incident", "outage"],
+    draft: "I am investigating this now and will share an update shortly.",
+};
+
+/// Builds the active workflow profile payload for `profile` events.
+pub fn build_profile(_state: &ClientState) -> JsonMap {
+    let mut profile = JsonMap::new();
+    profile.insert(
+        "label".to_string(),
+        Value::String(ACTIVE_PROFILE.label.to_string()),
+    );
+    profile.insert(
+        "first".to_string(),
+        Value::String(ACTIVE_PROFILE.triggers[0].to_string()),
+    );
+    profile.insert(
+        "second".to_string(),
+        Value::String(ACTIVE_PROFILE.triggers[1].to_string()),
+    );
+    profile.insert(
+        "draft".to_string(),
+        Value::String(ACTIVE_PROFILE.draft.to_string()),
+    );
+    profile
+}
+
+fn matches_trigger(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    ACTIVE_PROFILE
+        .triggers
+        .iter()
+        .filter(|trigger| !trigger.is_empty())
+        .any(|trigger| lower.contains(&trigger.to_lowercase()))
+}
+
+/// Returns candidate `message_id`s whose `body.text` matches a configured trigger.
+pub fn focus_ids(_state: &ClientState, messages: &[Value]) -> Vec<String> {
+    messages
+        .iter()
+        .filter_map(|item| {
+            let msg = item.as_object()?;
+            let id = json_id(msg, "message_id")?;
+            let body = json_obj(msg, "body")?;
+            let text = json_str(body, "text")?;
+            if matches_trigger(text) {
+                Some(id)
+            } else {
+                None
+            }
+        })
+        .collect()
+}

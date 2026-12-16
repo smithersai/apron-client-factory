@@ -1,0 +1,1011 @@
+{
+  "format": "apron-generation-audit/1",
+  "scope": "Successful author calls counted by the CLI. Cold baselines have real compilation and failing native observations. Timing excludes installation and compilation. Model-provider billing unavailable.",
+  "architecture": "gemini-4-neon-xhigh",
+  "author": "gemini-4-hydrogen-xhigh",
+  "effort": "xhigh",
+  "adapterSha256": "2a955d081cf79668b65faae4fbb6d042071d3b1e99fe95c966eea663dd1ef26c",
+  "runs": [
+    {
+      "description": "Empty Swift, rejected.",
+      "language": "swift",
+      "executionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+      "mode": "record",
+      "productSha256": "e1dcdccd78f3e84f8c9752007bf76feda7d80e3443c1bdf34b5ab8c582c7d07c",
+      "hits": 0,
+      "misses": 7,
+      "elapsedMs": 625881.822667,
+      "criticalPath": [
+        "ApronFactory/spec",
+        "ApronFactory/contracts",
+        "ApronFactory/reducer",
+        "ApronFactory/integration"
+      ],
+      "criticalMs": 625852.56825,
+      "tokens": 308608,
+      "usd": null,
+      "steps": [
+        {
+          "stepId": "spec",
+          "action": "ApronFactory/spec",
+          "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+          "path": "spec/architecture.md",
+          "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+          "cache": "miss",
+          "elapsedMs": 43384.096833,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 21791,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "e0b19835bf596609d42c5ce6656ac5b82f60177518b711efa5c0bf2a720fd430"
+        },
+        {
+          "stepId": "contracts",
+          "action": "ApronFactory/contracts",
+          "stepKey": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+          "path": "src/contracts.swift",
+          "sha256": "6a684d67a4855a619ebbd6c7a601bace1f6b9de0ae6e8a5a21993a2a1d5fe53c",
+          "cache": "miss",
+          "elapsedMs": 115678.551875,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 45352,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "7c59315247b2760816d1c2f7c0d0db04d41ec7a408d84d5000bac945062fea61"
+        },
+        {
+          "stepId": "reducer",
+          "action": "ApronFactory/reducer",
+          "stepKey": "key1_27bf26e38f240a9018ffd24339a44056311f4f03f240ed796e4adb91ee3f753a",
+          "path": "src/reducer.swift",
+          "sha256": "8ff171f5aa76783d0dbc2455659e2accf586d0092b06bdbbf0bd08a5673c2101",
+          "cache": "miss",
+          "elapsedMs": 350937.205917,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 97692,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "9e3405d32b9de3a65b7d564c185f3f9c3b8ec7d39935448b4fd5371b2f23db27"
+        },
+        {
+          "stepId": "inbox",
+          "action": "ApronFactory/inbox",
+          "stepKey": "key1_98ba92261e05c5adf0c59b332f3ab0230c6af195a986c5bead6561efdf13244c",
+          "path": "src/inbox.swift",
+          "sha256": "eab52f73f1299b6637f60c10f6502be3ca2626f6b60b5305cd354917d93bc966",
+          "cache": "miss",
+          "elapsedMs": 137626.874708,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 47345,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "e54fdfa6ef32440aeb921dbe71b4e1ca62a1f8bee254d11ee840a5bffe100bd3"
+        },
+        {
+          "stepId": "composer",
+          "action": "ApronFactory/composer",
+          "stepKey": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+          "path": "src/composer.swift",
+          "sha256": "11105cb05fc640b2a0aa729ce1d10e6c1fb17fe590aa82001c744f53575e52ad",
+          "cache": "miss",
+          "elapsedMs": 36109.635083,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 22639,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "3f3b4d3dbb85892f45d8d1df5f9e9a1aaeec9379f1bc0b58e3a47396faea82df"
+        },
+        {
+          "stepId": "workflow",
+          "action": "ApronFactory/workflow",
+          "stepKey": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+          "path": "src/workflow.swift",
+          "sha256": "7415477939faf08f6415954737ec960a4e4d3246b1bb8361add883d05591f89f",
+          "cache": "miss",
+          "elapsedMs": 52269.42220900001,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 25234,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "3bc1c37b1bf8bcb4fab2f8c9719b3f844e5254ea14731c0ed6984b79caca4980"
+        },
+        {
+          "stepId": "integration",
+          "action": "ApronFactory/integration",
+          "stepKey": "key1_65b70d949a888f0b7e96e033b2800ac950736973b42b24d8490b0f34bbe3dacb",
+          "path": "src/integration.swift",
+          "sha256": "b93ab36663460bc4e18f8d1ff6c67a032cb918c3712e507066939635a45842a9",
+          "cache": "miss",
+          "elapsedMs": 115852.71362500003,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 48555,
+          "usd": null,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "0a6763a03ad2a6641dc02ff2a6c96317bb52e6a05c5da93662d4b6fff5a5fd5d"
+        }
+      ],
+      "build": {
+        "executableSha256": "b676a644913b6f6441eb6a870a25fcd082d84bc677f581b9c3202c084acdc40c",
+        "toolchain": {
+          "platform": "darwin",
+          "architecture": "arm64",
+          "deploymentTarget": "14.0",
+          "sdk": "26.5",
+          "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "compiler": "swiftc",
+          "compilerVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+          "cargo": null,
+          "builder": "fe92d714cb812f1aa8091bcd57cf8be351ad98080c306d2d7e3ef187e315fa71",
+          "platformSources": {
+            "clients/support/window.h": "39fef9dd17325f2cffde3535a310a97e1203cefdd0f576c082e3e322b589953e",
+            "clients/support/window.m": "fe10c15b7479a1c0c80d1ad09072242ae9b327cb35082ec7a0927468f115f747",
+            "clients/support/main.c": "d61c7d657d5a27dc31f5ffee327a157752a319ff9d13ddd2402ab0061fb09246"
+          },
+          "cargoLock": null
+        },
+        "toolchainSha256": "e06fb8373c29b3facf98592985712f8fcc0125d2ee66c81b7f0ca2fc9689fa11"
+      },
+      "acceptance": {
+        "accepted": false,
+        "failed": [
+          "11-numeric-ordering/out-of-order/plain",
+          "11-numeric-ordering/out-of-order/extra",
+          "12-room-moves/live/plain",
+          "12-room-moves/live/extra",
+          "18-user-id-forms/live/plain",
+          "18-user-id-forms/live/extra"
+        ],
+        "notes": "Wire gate failed."
+      }
+    },
+    {
+      "description": "Change only language. Reuse the Swift specification. Rejected.",
+      "language": "rust",
+      "executionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+      "mode": "record",
+      "productSha256": "8efbf4bd3139f7910c74b31727b051a48a85e0e68d0eb859e7b95e05843f7067",
+      "hits": 1,
+      "misses": 6,
+      "elapsedMs": 515788.7405,
+      "criticalPath": [
+        "ApronFactory/spec",
+        "ApronFactory/contracts",
+        "ApronFactory/reducer",
+        "ApronFactory/integration"
+      ],
+      "criticalMs": 515733.680458,
+      "tokens": 302916,
+      "usd": null,
+      "steps": [
+        {
+          "stepId": "spec",
+          "action": "ApronFactory/spec",
+          "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+          "path": "spec/architecture.md",
+          "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+          "cache": "hit",
+          "elapsedMs": 8.54849999999999,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "c0dd151e8e086ed0dabaafc716b52b6f5a8c569f35107aded3d9c1cbe58e09f4",
+          "evidenceDigest": "6d0d9325e66454722b205c2e678176aacfbed1546a147d13b467efd7567f1a81"
+        },
+        {
+          "stepId": "contracts",
+          "action": "ApronFactory/contracts",
+          "stepKey": "key1_4fe4c6b508f2034b13acdeab93ea69770707f5db9cdf077fc91c678ec6a846f5",
+          "path": "src/contracts.rs",
+          "sha256": "314caf3b0b81dad2d3dff6ac15c17215a40717b808afc221e27082f28eb99c8d",
+          "cache": "miss",
+          "elapsedMs": 110282.90299999999,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 44477,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "ca16192377f35327c65c4318bfe24547c03c362d0ef8bb768a1d47fedbee36bd"
+        },
+        {
+          "stepId": "reducer",
+          "action": "ApronFactory/reducer",
+          "stepKey": "key1_0d43ba0ed391df2376dbfb2d5074476794868277e46f027c09bb4416927f4db8",
+          "path": "src/reducer.rs",
+          "sha256": "21ee2dfd618cb048d9fff2ea579146bd179154465860f423a76f98d8f03f5a96",
+          "cache": "miss",
+          "elapsedMs": 297823.559708,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 90230,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "a003a3144fa384e20297ac4a87b6134e5cd2629fc51b15f884fd226cdb13d0d6"
+        },
+        {
+          "stepId": "inbox",
+          "action": "ApronFactory/inbox",
+          "stepKey": "key1_c8fd081ae0f7487c54f133b4214307cdb771e47bd55cf8e5ea1a56f7e1be77c0",
+          "path": "src/inbox.rs",
+          "sha256": "b3ee2fbc4b721ae119ac7a3d804f6722533bef4fadc731655bb8ab0199c5d908",
+          "cache": "miss",
+          "elapsedMs": 147311.69245799998,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 52450,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "e2061f230f2d67284d514576b1510a1901fc7dffd19fbe2ed22f298bbb47e2a3"
+        },
+        {
+          "stepId": "composer",
+          "action": "ApronFactory/composer",
+          "stepKey": "key1_b06785b21e68f1be968d81696f478ba9ac00d274f564d5ebf49c0381c1bf5053",
+          "path": "src/composer.rs",
+          "sha256": "9ecc57aee9ee8740136a1f8cffd261cde31e70192bf3a9e1c8a20f360313e364",
+          "cache": "miss",
+          "elapsedMs": 109641.73395800001,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 40510,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "f17853723055cc4c7de0c88370ac0b54ff45abac85600c7ce118fdedbdd5b79c"
+        },
+        {
+          "stepId": "workflow",
+          "action": "ApronFactory/workflow",
+          "stepKey": "key1_9efbf9e2d7d3893842f9445ba71948e220412c29c09a3259c939293b9b789437",
+          "path": "src/workflow.rs",
+          "sha256": "1737e787179e16ea5f9cd262e14b3e58d24725a33e166a4c70217b5ef7bcf713",
+          "cache": "miss",
+          "elapsedMs": 54839.68512499999,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 27439,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "9bd2b8bf32b5f01e979a134010a772d1df7b263221198701a75dac6c1bb1c90b"
+        },
+        {
+          "stepId": "integration",
+          "action": "ApronFactory/integration",
+          "stepKey": "key1_29abfc9238ed02f63138bd28d96f06f3e0a59a2e1faf238563927c6f4feb40fe",
+          "path": "src/integration.rs",
+          "sha256": "670fd4236ba5f98331b434a9af45ede4a83ce2114769eb3c0b04b9c6cd1ee0fc",
+          "cache": "miss",
+          "elapsedMs": 107618.66924999998,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 47810,
+          "usd": null,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "a588c19d87db9a0ffcf7fd59feeee9ff7742b9b42423a2102a7f9cf38571ff40"
+        }
+      ],
+      "build": {
+        "executableSha256": "1e7f79159bdcf33471f4d16506d2a3a0f00a1a42c4db6743cebf3ab295abfde4",
+        "toolchain": {
+          "platform": "darwin",
+          "architecture": "arm64",
+          "deploymentTarget": "14.0",
+          "sdk": "26.5",
+          "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "compiler": "rustc",
+          "compilerVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+          "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+          "builder": "fe92d714cb812f1aa8091bcd57cf8be351ad98080c306d2d7e3ef187e315fa71",
+          "platformSources": {
+            "clients/support/window.h": "39fef9dd17325f2cffde3535a310a97e1203cefdd0f576c082e3e322b589953e",
+            "clients/support/window.m": "fe10c15b7479a1c0c80d1ad09072242ae9b327cb35082ec7a0927468f115f747",
+            "clients/support/main.c": "d61c7d657d5a27dc31f5ffee327a157752a319ff9d13ddd2402ab0061fb09246"
+          },
+          "cargoLock": "e4c34e5a0aa31f5217ac12ca32a03665f4a746eaf3aafc78f6f9b2ad9b885183"
+        },
+        "toolchainSha256": "cbc1f9711fe591ea2347ef94c208b4323716e141bd48571b80bd954c073c85a1"
+      },
+      "acceptance": {
+        "accepted": false,
+        "failed": [
+          "11-numeric-ordering/out-of-order/plain",
+          "11-numeric-ordering/out-of-order/extra",
+          "12-room-moves/live/plain",
+          "12-room-moves/live/extra",
+          "18-user-id-forms/live/plain",
+          "18-user-id-forms/live/extra"
+        ],
+        "notes": "Additional AppKit probe failed local Undo."
+      }
+    },
+    {
+      "description": "Clarify batched room_update and complete resolved snapshots.",
+      "language": "swift",
+      "executionId": "apron-swift-c92c778c-510e-485a-a7f6-b3e3e24a04fd",
+      "mode": "record",
+      "productSha256": "49922f022de29ae811405c240fa25ba379a3f2b4d2fa13d1e371484dd8f3e57c",
+      "hits": 5,
+      "misses": 2,
+      "elapsedMs": 302681.713417,
+      "criticalPath": [
+        "ApronFactory/spec",
+        "ApronFactory/contracts",
+        "ApronFactory/reducer",
+        "ApronFactory/integration"
+      ],
+      "criticalMs": 302415.978251,
+      "tokens": 110662,
+      "usd": null,
+      "steps": [
+        {
+          "stepId": "spec",
+          "action": "ApronFactory/spec",
+          "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+          "path": "spec/architecture.md",
+          "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+          "cache": "hit",
+          "elapsedMs": 11.202792000000045,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "c0dd151e8e086ed0dabaafc716b52b6f5a8c569f35107aded3d9c1cbe58e09f4",
+          "evidenceDigest": "59b4e521ba23d3f75a1092e90996bdff4df3cdbba8334f1c784ef09653d435ed"
+        },
+        {
+          "stepId": "contracts",
+          "action": "ApronFactory/contracts",
+          "stepKey": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+          "path": "src/contracts.swift",
+          "sha256": "6a684d67a4855a619ebbd6c7a601bace1f6b9de0ae6e8a5a21993a2a1d5fe53c",
+          "cache": "hit",
+          "elapsedMs": 4.593500000000063,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "b0fe2629b32ea1421afd05203d3b519d336ebd365292073c0b18b282accd164e",
+          "evidenceDigest": "7f33bd28f4c6c9384920379d71d70b11eb9bf3fbd50f94157d35a686f97d6d95"
+        },
+        {
+          "stepId": "reducer",
+          "action": "ApronFactory/reducer",
+          "stepKey": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+          "path": "src/reducer.swift",
+          "sha256": "f061d98279e5eb8583ffdabd43de66d7a3a4c2b87b82e82a617b17d5a47a2189",
+          "cache": "miss",
+          "elapsedMs": 203649.49941699998,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 65215,
+          "usd": null,
+          "originExecutionId": "apron-swift-c92c778c-510e-485a-a7f6-b3e3e24a04fd",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "c18447ff3211d4a1bc40fe30f40dca25ff4c613265dbf6bfe635105c97239a4c"
+        },
+        {
+          "stepId": "inbox",
+          "action": "ApronFactory/inbox",
+          "stepKey": "key1_98ba92261e05c5adf0c59b332f3ab0230c6af195a986c5bead6561efdf13244c",
+          "path": "src/inbox.swift",
+          "sha256": "eab52f73f1299b6637f60c10f6502be3ca2626f6b60b5305cd354917d93bc966",
+          "cache": "hit",
+          "elapsedMs": 11.013749999999959,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "c368ea4dd60d166d52da992b04494c06e99ad8c4001a14cbb508f05831a61e88",
+          "evidenceDigest": "b8824bd323db7aae0e849d4b4422f6c5ddce5ad05049408fe1027aff345a7370"
+        },
+        {
+          "stepId": "composer",
+          "action": "ApronFactory/composer",
+          "stepKey": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+          "path": "src/composer.swift",
+          "sha256": "11105cb05fc640b2a0aa729ce1d10e6c1fb17fe590aa82001c744f53575e52ad",
+          "cache": "hit",
+          "elapsedMs": 7.042041999999924,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "8c22b254c2bc0398438cae052d092decac7daa667b36eeeea361be380dd831dc",
+          "evidenceDigest": "140ea6501b1e5112ffe8056016ca9b0ed84cb75b96d8396aa6786afc4ad325a5"
+        },
+        {
+          "stepId": "workflow",
+          "action": "ApronFactory/workflow",
+          "stepKey": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+          "path": "src/workflow.swift",
+          "sha256": "7415477939faf08f6415954737ec960a4e4d3246b1bb8361add883d05591f89f",
+          "cache": "hit",
+          "elapsedMs": 8.019125000000031,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "f7d74b7e7a8051f5648a26434e3a2c98c30e652d28eaf9616b18f61e97c580a2",
+          "evidenceDigest": "8c3c48a9680eccf32e7a8ce5bfb9bc8c90ca6bed4cee504a450d803392b7b9ca"
+        },
+        {
+          "stepId": "integration",
+          "action": "ApronFactory/integration",
+          "stepKey": "key1_f61c3cf1bca916cc5dda94a023ae9d70977dcd862d85c779f5b5698602f8c911",
+          "path": "src/integration.swift",
+          "sha256": "3d21f0117b02168b7aa79519e0dadaf6c6623a150c21f8ce34951598fb04a805",
+          "cache": "miss",
+          "elapsedMs": 98750.682542,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 45447,
+          "usd": null,
+          "originExecutionId": "apron-swift-c92c778c-510e-485a-a7f6-b3e3e24a04fd",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "96c71a098324d1a7ad5a598b3024f7653faec8f03c888c092de6a2cf865fc4ec"
+        }
+      ],
+      "build": {
+        "executableSha256": "57f93d13e57b180d393de52ff8e4dc865c6649039afe1ec0b6d54119ad5eabb4",
+        "toolchain": {
+          "platform": "darwin",
+          "architecture": "arm64",
+          "deploymentTarget": "14.0",
+          "sdk": "26.5",
+          "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "compiler": "swiftc",
+          "compilerVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+          "cargo": null,
+          "builder": "fe92d714cb812f1aa8091bcd57cf8be351ad98080c306d2d7e3ef187e315fa71",
+          "platformSources": {
+            "clients/support/window.h": "39fef9dd17325f2cffde3535a310a97e1203cefdd0f576c082e3e322b589953e",
+            "clients/support/window.m": "fe10c15b7479a1c0c80d1ad09072242ae9b327cb35082ec7a0927468f115f747",
+            "clients/support/main.c": "d61c7d657d5a27dc31f5ffee327a157752a319ff9d13ddd2402ab0061fb09246"
+          },
+          "cargoLock": null
+        },
+        "toolchainSha256": "e06fb8373c29b3facf98592985712f8fcc0125d2ee66c81b7f0ca2fc9689fa11"
+      },
+      "acceptance": {
+        "schema": "apron-factory/verification-report/v1",
+        "language": "swift",
+        "executionId": "apron-swift-c92c778c-510e-485a-a7f6-b3e3e24a04fd",
+        "toolchainSha256": "e06fb8373c29b3facf98592985712f8fcc0125d2ee66c81b7f0ca2fc9689fa11",
+        "manifestSha256": "fbfbffede42bd129af9196effbb134793623c95b55bb692ede94c71b2d298cd0",
+        "compiler": "swiftc",
+        "compilerVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+        "executableSha256": "57f93d13e57b180d393de52ff8e4dc865c6649039afe1ec0b6d54119ad5eabb4",
+        "observerSha256": "b35f33d1974071886e63887d3b081d1b8bc5d06d33685c5e2b5c26d071e4693a",
+        "apronDesktopV11": {
+          "suite": "apron-desktop-v11",
+          "passed": 41,
+          "total": 41,
+          "failed": [],
+          "ok": true
+        },
+        "triage": {
+          "passed": 4,
+          "total": 4,
+          "failed": [],
+          "ok": true
+        },
+        "workflow": {
+          "ok": true,
+          "profile": {
+            "label": "On Call",
+            "first": "incident",
+            "second": "outage",
+            "draft": "I am investigating this now and will share an update shortly."
+          },
+          "checkedMessages": 4
+        },
+        "inboxPolicy": {
+          "ok": true,
+          "afterUndoOrder": [
+            "2",
+            "10",
+            "12",
+            "20",
+            "100"
+          ],
+          "roomTitles": [
+            "Builds",
+            "Alerts"
+          ],
+          "prioritizeMentions": false,
+          "observedOrder": [
+            "2",
+            "10",
+            "12",
+            "20",
+            "100"
+          ],
+          "afterResolveOrder": [
+            "2",
+            "10",
+            "20",
+            "100"
+          ]
+        },
+        "propertyFuzz": {
+          "ok": true,
+          "seed": 314159,
+          "cases": 95,
+          "events": 1127,
+          "ms": 54.8446670000003,
+          "projectionDigest": "ede16a32523238e73e8f7b13859332e2d1989034ff38f6ac3c6a88ed881ba847"
+        },
+        "negativeControls": {
+          "ok": true,
+          "checkedMutants": 7
+        },
+        "ok": true
+      }
+    },
+    {
+      "description": "Same reducer corrections for Rust.",
+      "language": "rust",
+      "executionId": "apron-rust-e3b423f5-d1dc-45e8-8a30-75583b30f982",
+      "mode": "record",
+      "productSha256": "7681b6337c8624e71ffa1ba47b787a38bd26c9235037a32cb83f2fe6816d5e27",
+      "hits": 5,
+      "misses": 2,
+      "elapsedMs": 374047.9915,
+      "criticalPath": [
+        "ApronFactory/spec",
+        "ApronFactory/contracts",
+        "ApronFactory/reducer",
+        "ApronFactory/integration"
+      ],
+      "criticalMs": 373793.17612499994,
+      "tokens": 132291,
+      "usd": null,
+      "steps": [
+        {
+          "stepId": "spec",
+          "action": "ApronFactory/spec",
+          "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+          "path": "spec/architecture.md",
+          "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+          "cache": "hit",
+          "elapsedMs": 13.957332999999949,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "c0dd151e8e086ed0dabaafc716b52b6f5a8c569f35107aded3d9c1cbe58e09f4",
+          "evidenceDigest": "7a82cf865a8f44c4b8d00ecbccf778e9c54a9a0685033f02e8ebcc4923ba39b2"
+        },
+        {
+          "stepId": "contracts",
+          "action": "ApronFactory/contracts",
+          "stepKey": "key1_4fe4c6b508f2034b13acdeab93ea69770707f5db9cdf077fc91c678ec6a846f5",
+          "path": "src/contracts.rs",
+          "sha256": "314caf3b0b81dad2d3dff6ac15c17215a40717b808afc221e27082f28eb99c8d",
+          "cache": "hit",
+          "elapsedMs": 4.209165999999982,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": "5e21f5a6785d1aee205c28fa31893c43594780f7b14c2e826666fdce8535bb47",
+          "evidenceDigest": "b47fd6abeb8a43ab5aceeab881ce456ed6b71cef2b7f9a817ed96843fd5b91fd"
+        },
+        {
+          "stepId": "reducer",
+          "action": "ApronFactory/reducer",
+          "stepKey": "key1_f103511bb2315eb5508eae9e3812cf9238aa09be87098e949d723425a1e4083f",
+          "path": "src/reducer.rs",
+          "sha256": "c7e25b45c9d334cd87556c037388dd7cb15cce7c10c0e8f28145fdf62a923087",
+          "cache": "miss",
+          "elapsedMs": 285172.25279199996,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 87542,
+          "usd": null,
+          "originExecutionId": "apron-rust-e3b423f5-d1dc-45e8-8a30-75583b30f982",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "a332b0e68570d01f5b7328ff8badbbeb15562df51dcb768af7e67061354b05e5"
+        },
+        {
+          "stepId": "inbox",
+          "action": "ApronFactory/inbox",
+          "stepKey": "key1_c8fd081ae0f7487c54f133b4214307cdb771e47bd55cf8e5ea1a56f7e1be77c0",
+          "path": "src/inbox.rs",
+          "sha256": "b3ee2fbc4b721ae119ac7a3d804f6722533bef4fadc731655bb8ab0199c5d908",
+          "cache": "hit",
+          "elapsedMs": 12.664207999999917,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": "63137915fae2e1b852e9bb6e16ac934ef3c27c7a05d85b9dfc8e698e747636b3",
+          "evidenceDigest": "ae6c2f3b010371b8ea2057ec09afd41bf82897516f79a517b38486667940e3f3"
+        },
+        {
+          "stepId": "composer",
+          "action": "ApronFactory/composer",
+          "stepKey": "key1_b06785b21e68f1be968d81696f478ba9ac00d274f564d5ebf49c0381c1bf5053",
+          "path": "src/composer.rs",
+          "sha256": "9ecc57aee9ee8740136a1f8cffd261cde31e70192bf3a9e1c8a20f360313e364",
+          "cache": "hit",
+          "elapsedMs": 9.964458000000036,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": "55250fb4f7c64ff5f102ce5bb96f51ac35d89b8927477b7c27218010c3b47308",
+          "evidenceDigest": "2849e359aa037807f202f4814ef88f494a0069d5f01e24d9882679327db4b21d"
+        },
+        {
+          "stepId": "workflow",
+          "action": "ApronFactory/workflow",
+          "stepKey": "key1_9efbf9e2d7d3893842f9445ba71948e220412c29c09a3259c939293b9b789437",
+          "path": "src/workflow.rs",
+          "sha256": "1737e787179e16ea5f9cd262e14b3e58d24725a33e166a4c70217b5ef7bcf713",
+          "cache": "hit",
+          "elapsedMs": 7.673708999999917,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-rust-e872fefb-a5b8-4c25-b43f-9c930e92cf52",
+          "priorReceiptDigest": "dc82fdfd1e72569886cb4920f8536be087dd9d7274793505fae6e184e2115ec3",
+          "evidenceDigest": "f7441d406b25ca3064e1340ab03bd068e967127efe2c7cf53aee120e8ca99a9d"
+        },
+        {
+          "stepId": "integration",
+          "action": "ApronFactory/integration",
+          "stepKey": "key1_ba92e219207e45e8bc0f5dc0c36ff933e9dd2a99d7017304fa1c447cc49d04cb",
+          "path": "src/integration.rs",
+          "sha256": "6b7e01195f3bb8b59bdba24ab01ec312db258bb41c06aac6d6e020ac5ef09a82",
+          "cache": "miss",
+          "elapsedMs": 88602.756834,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 44749,
+          "usd": null,
+          "originExecutionId": "apron-rust-e3b423f5-d1dc-45e8-8a30-75583b30f982",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "ddb73d2189b20a44f4ab8f9c6c1f77d182121651aa11810b5dfc0f5afc719ebc"
+        }
+      ],
+      "build": {
+        "executableSha256": "1ad3c0cd469d1c603e2e7bbc5bba417326b76e61f36d8d012021e2706f44d0aa",
+        "toolchain": {
+          "platform": "darwin",
+          "architecture": "arm64",
+          "deploymentTarget": "14.0",
+          "sdk": "26.5",
+          "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "compiler": "rustc",
+          "compilerVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+          "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+          "builder": "fe92d714cb812f1aa8091bcd57cf8be351ad98080c306d2d7e3ef187e315fa71",
+          "platformSources": {
+            "clients/support/window.h": "39fef9dd17325f2cffde3535a310a97e1203cefdd0f576c082e3e322b589953e",
+            "clients/support/window.m": "fe10c15b7479a1c0c80d1ad09072242ae9b327cb35082ec7a0927468f115f747",
+            "clients/support/main.c": "d61c7d657d5a27dc31f5ffee327a157752a319ff9d13ddd2402ab0061fb09246"
+          },
+          "cargoLock": "e4c34e5a0aa31f5217ac12ca32a03665f4a746eaf3aafc78f6f9b2ad9b885183"
+        },
+        "toolchainSha256": "cbc1f9711fe591ea2347ef94c208b4323716e141bd48571b80bd954c073c85a1"
+      },
+      "acceptance": {
+        "schema": "apron-factory/verification-report/v1",
+        "language": "rust",
+        "executionId": "apron-rust-e3b423f5-d1dc-45e8-8a30-75583b30f982",
+        "toolchainSha256": "cbc1f9711fe591ea2347ef94c208b4323716e141bd48571b80bd954c073c85a1",
+        "manifestSha256": "4bc6bb144230a5f6c044da822135ec39924dcc404d40fdbb8f6ff9f2334746f7",
+        "compiler": "rustc",
+        "compilerVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "executableSha256": "1ad3c0cd469d1c603e2e7bbc5bba417326b76e61f36d8d012021e2706f44d0aa",
+        "observerSha256": "d65cff999020d1079dd33302e6ce5efa4f22a6ccca9cf707d14ceabc7f82a1f5",
+        "apronDesktopV11": {
+          "suite": "apron-desktop-v11",
+          "passed": 41,
+          "total": 41,
+          "failed": [],
+          "ok": true
+        },
+        "triage": {
+          "passed": 4,
+          "total": 4,
+          "failed": [],
+          "ok": true
+        },
+        "workflow": {
+          "ok": true,
+          "profile": {
+            "label": "On Call",
+            "first": "incident",
+            "second": "outage",
+            "draft": "I am investigating this now and will share an update shortly."
+          },
+          "checkedMessages": 4
+        },
+        "inboxPolicy": {
+          "ok": true,
+          "afterUndoOrder": [
+            "2",
+            "10",
+            "12",
+            "20",
+            "100"
+          ],
+          "roomTitles": [
+            "Builds",
+            "Alerts"
+          ],
+          "prioritizeMentions": false,
+          "observedOrder": [
+            "2",
+            "10",
+            "12",
+            "20",
+            "100"
+          ],
+          "afterResolveOrder": [
+            "2",
+            "10",
+            "20",
+            "100"
+          ]
+        },
+        "propertyFuzz": {
+          "ok": true,
+          "seed": 314159,
+          "cases": 95,
+          "events": 1127,
+          "ms": 24.6501659999999,
+          "projectionDigest": "ede16a32523238e73e8f7b13859332e2d1989034ff38f6ac3c6a88ed881ba847"
+        },
+        "negativeControls": {
+          "ok": true,
+          "checkedMutants": 7
+        },
+        "ok": true
+      }
+    },
+    {
+      "description": "Change only Swift prioritizeMentions.",
+      "language": "swift",
+      "executionId": "apron-swift-55195436-5ea3-4de1-94a6-a1d0dcc05853",
+      "mode": "record",
+      "productSha256": "28b2cfe29190249665bb1506452bf4489402dfdc20d07376175fdc56dcb64cec",
+      "hits": 5,
+      "misses": 2,
+      "elapsedMs": 342893.944042,
+      "criticalPath": [
+        "ApronFactory/spec",
+        "ApronFactory/contracts",
+        "ApronFactory/inbox",
+        "ApronFactory/integration"
+      ],
+      "criticalMs": 342689.36016700004,
+      "tokens": 120794,
+      "usd": null,
+      "steps": [
+        {
+          "stepId": "spec",
+          "action": "ApronFactory/spec",
+          "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+          "path": "spec/architecture.md",
+          "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+          "cache": "hit",
+          "elapsedMs": 7.575874999999996,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "c0dd151e8e086ed0dabaafc716b52b6f5a8c569f35107aded3d9c1cbe58e09f4",
+          "evidenceDigest": "8313e25d586ad8935d4acfb66886259336f5ade6a7ca884c76969d8a9f606a18"
+        },
+        {
+          "stepId": "contracts",
+          "action": "ApronFactory/contracts",
+          "stepKey": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+          "path": "src/contracts.swift",
+          "sha256": "6a684d67a4855a619ebbd6c7a601bace1f6b9de0ae6e8a5a21993a2a1d5fe53c",
+          "cache": "hit",
+          "elapsedMs": 4.09841700000004,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "b0fe2629b32ea1421afd05203d3b519d336ebd365292073c0b18b282accd164e",
+          "evidenceDigest": "8d6f507907b9f678cec573d3b186394b7ea9822a9806cb5e6cbd7e3c42ad9704"
+        },
+        {
+          "stepId": "reducer",
+          "action": "ApronFactory/reducer",
+          "stepKey": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+          "path": "src/reducer.swift",
+          "sha256": "f061d98279e5eb8583ffdabd43de66d7a3a4c2b87b82e82a617b17d5a47a2189",
+          "cache": "hit",
+          "elapsedMs": 10.001958000000059,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-c92c778c-510e-485a-a7f6-b3e3e24a04fd",
+          "priorReceiptDigest": "40636840113ba4506ce6198921483fec7497a0e9d79d7d18df4104e480dbc3d5",
+          "evidenceDigest": "0471fae3b5f18e22664e0529f9d7f09682c07a56d630373d99c118f401bcd885"
+        },
+        {
+          "stepId": "inbox",
+          "action": "ApronFactory/inbox",
+          "stepKey": "key1_be9ed66680ca765df746e7b8ea405716c18a3760eb8326cb4d06a84082997e30",
+          "path": "src/inbox.swift",
+          "sha256": "da513dcc92fc76be8ef6dbe67ec7c08b9c0b7a2396a0e9effef3b3bf05f33082",
+          "cache": "miss",
+          "elapsedMs": 216957.383208,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 70833,
+          "usd": null,
+          "originExecutionId": "apron-swift-55195436-5ea3-4de1-94a6-a1d0dcc05853",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "6a958e23b14050ad53f01262603784e1a9efe4fba084540571425b0afdfcc657"
+        },
+        {
+          "stepId": "composer",
+          "action": "ApronFactory/composer",
+          "stepKey": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+          "path": "src/composer.swift",
+          "sha256": "11105cb05fc640b2a0aa729ce1d10e6c1fb17fe590aa82001c744f53575e52ad",
+          "cache": "hit",
+          "elapsedMs": 11.705375000000004,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "8c22b254c2bc0398438cae052d092decac7daa667b36eeeea361be380dd831dc",
+          "evidenceDigest": "b32de7e70bd9f0357db98d456759174e4d252afd551aaf79457b2d4a112caee4"
+        },
+        {
+          "stepId": "workflow",
+          "action": "ApronFactory/workflow",
+          "stepKey": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+          "path": "src/workflow.swift",
+          "sha256": "7415477939faf08f6415954737ec960a4e4d3246b1bb8361add883d05591f89f",
+          "cache": "hit",
+          "elapsedMs": 9.657332999999994,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 0,
+          "usd": 0,
+          "originExecutionId": "apron-swift-1d33f876-21e1-4632-964d-57397d1b3ef1",
+          "priorReceiptDigest": "f7d74b7e7a8051f5648a26434e3a2c98c30e652d28eaf9616b18f61e97c580a2",
+          "evidenceDigest": "02c69ae2616999973059520bb0200e0e81536f49fe475f38c3b8ddb4b1df85c1"
+        },
+        {
+          "stepId": "integration",
+          "action": "ApronFactory/integration",
+          "stepKey": "key1_b1594c14d15cb846558bfa854c62fbac39870924767fa2bf57ba0bc358557b31",
+          "path": "src/integration.swift",
+          "sha256": "4a12b88190cfaba48cabd14fb1e1ad1320264a8cbc4939c3a087994460cc2416",
+          "cache": "miss",
+          "elapsedMs": 125720.30266700001,
+          "model": "gemini-4-hydrogen-xhigh",
+          "tokens": 49961,
+          "usd": null,
+          "originExecutionId": "apron-swift-55195436-5ea3-4de1-94a6-a1d0dcc05853",
+          "priorReceiptDigest": null,
+          "evidenceDigest": "25a4bfa4ad13ae5fb9d3172fcfb48467426be0e94debcc5bd6e6d5d2976e3236"
+        }
+      ],
+      "build": {
+        "executableSha256": "9e18e9974b783552e1ef1490bec1c337688a4d63ec1ab88cd04198d12af23831",
+        "toolchain": {
+          "platform": "darwin",
+          "architecture": "arm64",
+          "deploymentTarget": "14.0",
+          "sdk": "26.5",
+          "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+          "compiler": "swiftc",
+          "compilerVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+          "cargo": null,
+          "builder": "fe92d714cb812f1aa8091bcd57cf8be351ad98080c306d2d7e3ef187e315fa71",
+          "platformSources": {
+            "clients/support/window.h": "39fef9dd17325f2cffde3535a310a97e1203cefdd0f576c082e3e322b589953e",
+            "clients/support/window.m": "fe10c15b7479a1c0c80d1ad09072242ae9b327cb35082ec7a0927468f115f747",
+            "clients/support/main.c": "d61c7d657d5a27dc31f5ffee327a157752a319ff9d13ddd2402ab0061fb09246"
+          },
+          "cargoLock": null
+        },
+        "toolchainSha256": "e06fb8373c29b3facf98592985712f8fcc0125d2ee66c81b7f0ca2fc9689fa11"
+      },
+      "acceptance": {
+        "schema": "apron-factory/verification-report/v1",
+        "language": "swift",
+        "executionId": "apron-swift-55195436-5ea3-4de1-94a6-a1d0dcc05853",
+        "toolchainSha256": "e06fb8373c29b3facf98592985712f8fcc0125d2ee66c81b7f0ca2fc9689fa11",
+        "manifestSha256": "855f6de67b9130de18ed15f209a0bc94939502f70c8e98d0472544316cc52151",
+        "compiler": "swiftc",
+        "compilerVersion": "Apple Swift version 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101)",
+        "executableSha256": "9e18e9974b783552e1ef1490bec1c337688a4d63ec1ab88cd04198d12af23831",
+        "observerSha256": "b1cadfbfe2b243e56016f2db23f592c8f393956878d4ff1141cf092872912e01",
+        "apronDesktopV11": {
+          "suite": "apron-desktop-v11",
+          "passed": 41,
+          "total": 41,
+          "failed": [],
+          "ok": true
+        },
+        "triage": {
+          "passed": 4,
+          "total": 4,
+          "failed": [],
+          "ok": true
+        },
+        "workflow": {
+          "ok": true,
+          "profile": {
+            "label": "On Call",
+            "first": "incident",
+            "second": "outage",
+            "draft": "I am investigating this now and will share an update shortly."
+          },
+          "checkedMessages": 4
+        },
+        "inboxPolicy": {
+          "ok": true,
+          "afterUndoOrder": [
+            "12",
+            "100",
+            "2",
+            "10",
+            "20"
+          ],
+          "roomTitles": [
+            "Builds",
+            "Alerts"
+          ],
+          "prioritizeMentions": true,
+          "observedOrder": [
+            "12",
+            "100",
+            "2",
+            "10",
+            "20"
+          ],
+          "afterResolveOrder": [
+            "100",
+            "2",
+            "10",
+            "20"
+          ]
+        },
+        "propertyFuzz": {
+          "ok": true,
+          "seed": 314159,
+          "cases": 95,
+          "events": 1127,
+          "ms": 58.315250000000106,
+          "projectionDigest": "ede16a32523238e73e8f7b13859332e2d1989034ff38f6ac3c6a88ed881ba847"
+        },
+        "negativeControls": {
+          "ok": true,
+          "checkedMutants": 7
+        },
+        "ok": true
+      }
+    }
+  ],
+  "loopback": {
+    "server": "apron-chat/apron-server-go",
+    "commit": "b9ca7aa55c6cd87c188f9412786c82b483994dcb",
+    "sha256": "5c4f0d63952ea1ad53bcfe08315a2662247b653c0fe06f188598fd0fd87776a9",
+    "directions": [
+      {
+        "direction": "SwiftRelay -> RustRelay",
+        "messages": 2,
+        "replyMatches": true
+      },
+      {
+        "direction": "RustRelay -> SwiftRelay",
+        "messages": 2,
+        "replyMatches": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,97 @@
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub use serde_json::{Map, Value};
+
+pub type JsonMap = Map<String, Value>;
+
+#[derive(Debug, Clone, Default)]
+pub struct ClientState {
+    pub rooms: BTreeMap<String, JsonMap>,                         // room_id -> room metadata (room_id, log_id, parent_room_id, title, description)
+    pub messages: BTreeMap<String, JsonMap>,                      // message_id -> wire message (body, reply_to, ext, deleted, from, room_id, log_id, message_id)
+    pub reactions: BTreeMap<String, BTreeMap<String, JsonMap>>,   // message_id -> user_id -> reaction (with log_id)
+    pub memberships: BTreeMap<String, BTreeMap<String, JsonMap>>, // room_id -> user_id -> membership (with log_id)
+    pub profiles: BTreeMap<String, JsonMap>,                      // user_id -> user profile
+    pub user_id: String,                                          // current authenticated user_id
+    pub resolved: BTreeSet<String>,                               // locally resolved message_ids
+}
+
+pub fn compare_numeric_id(a: &str, b: &str) -> Ordering {
+    let is_dec = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+    match (is_dec(a), is_dec(b)) {
+        (true, true) => {
+            let ta = a.trim_start_matches('0');
+            let tb = b.trim_start_matches('0');
+            ta.len().cmp(&tb.len()).then_with(|| ta.cmp(tb))
+        }
+        (false, true) => Ordering::Less,
+        (true, false) => Ordering::Greater,
+        (false, false) => a.as_bytes().cmp(b.as_bytes()),
+    }
+}
+
+pub fn compare_utf8(a: &str, b: &str) -> Ordering {
+    a.as_bytes().cmp(b.as_bytes())
+}
+
+pub fn parse_json_obj(raw: &str) -> Result<JsonMap, String> {
+    match serde_json::from_str::<Value>(raw) {
+        Ok(Value::Object(map)) => Ok(map),
+        Ok(_) => Err("expected JSON object".to_string()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+pub fn to_json_string(obj: &JsonMap) -> String {
+    serde_json::to_string(obj).unwrap_or_else(|_| "{}".to_string())
+}
+
+pub fn json_str<'a>(obj: &'a JsonMap, key: &str) -> Option<&'a str> {
+    obj.get(key).and_then(Value::as_str)
+}
+
+pub fn json_id(obj: &JsonMap, key: &str) -> Option<String> {
+    match obj.get(key)? {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+pub fn json_bool(obj: &JsonMap, key: &str) -> Option<bool> {
+    obj.get(key).and_then(Value::as_bool)
+}
+
+pub fn json_i64(obj: &JsonMap, key: &str) -> Option<i64> {
+    obj.get(key).and_then(Value::as_i64)
+}
+
+pub fn json_obj<'a>(obj: &'a JsonMap, key: &str) -> Option<&'a JsonMap> {
+    obj.get(key).and_then(Value::as_object)
+}
+
+pub fn json_arr<'a>(obj: &'a JsonMap, key: &str) -> Option<&'a [Value]> {
+    obj.get(key).and_then(Value::as_array).map(Vec::as_slice)
+}
+
+pub fn merge_json(dst: &mut JsonMap, patch: &JsonMap) {
+    for (k, v) in patch {
+        dst.insert(k.clone(), v.clone());
+    }
+}
+
+// Sibling module signatures (implemented by each module, called only by integration):
+// reducer:
+//   pub fn apply_event(state: &mut ClientState, event: &JsonMap) -> Vec<Value>;
+// inbox:
+//   pub fn build_inbox(state: &ClientState) -> Vec<Value>;
+//   pub fn navigate(state: &ClientState, key: &str, index: i64) -> i64;
+// composer:
+//   pub fn build_request(state: &ClientState, compose: &str, mode: &str, target: &str, room: &str) -> JsonMap;
+// workflow:
+//   pub fn build_profile(state: &ClientState) -> JsonMap;
+//   pub fn focus_ids(state: &ClientState, messages: &[Value]) -> Vec<String>;
+// integration (C ABI):
+//   #[no_mangle] pub extern "C" fn apron_triage() -> std::ffi::c_int;
+//   #[no_mangle] pub extern "C" fn apron_event(json: *const std::ffi::c_char) -> *mut std::ffi::c_char;
+//   #[no_mangle] pub extern "C" fn apron_free(ptr: *mut std::ffi::c_char);

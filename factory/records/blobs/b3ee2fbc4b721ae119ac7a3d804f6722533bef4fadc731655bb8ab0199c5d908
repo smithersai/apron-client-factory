@@ -1,0 +1,225 @@
+use std::cmp::Ordering;
+
+use crate::contracts::{
+    compare_numeric_id, compare_utf8, json_arr, json_id, json_obj, json_str, ClientState,
+    JsonMap, Value,
+};
+
+#[derive(Debug, Clone, Copy)]
+struct InboxPolicy {
+    prioritize_mentions: bool,
+    exclude_self: bool,
+    exclude_resolved: bool,
+}
+
+const ACTIVE_POLICY: InboxPolicy = InboxPolicy {
+    prioritize_mentions: false,
+    exclude_self: true,
+    exclude_resolved: true,
+};
+
+struct InboxEntry<'a> {
+    mentioned: bool,
+    message_id: String,
+    room_id: String,
+    map_key: &'a str,
+    msg: &'a JsonMap,
+}
+
+/// Build the unified unread inbox list across all rooms under the active policy.
+pub fn build_inbox(state: &ClientState) -> Vec<Value> {
+    project_inbox(state, ACTIVE_POLICY)
+}
+
+/// Step the inbox cursor for `'j'` (down) or `'k'` (up), clamped to `[0, N - 1]` (or `0` if empty).
+pub fn navigate(state: &ClientState, key: &str, index: i64) -> i64 {
+    let count = state
+        .messages
+        .iter()
+        .filter(|(map_key, msg)| unread_ids(state, map_key, msg, ACTIVE_POLICY).is_some())
+        .count();
+
+    if count == 0 {
+        return 0;
+    }
+
+    let max_index = i64::try_from(count - 1).unwrap_or(i64::MAX);
+    let next = match key {
+        "j" => index.saturating_add(1),
+        "k" => index.saturating_sub(1),
+        _ => index,
+    };
+
+    next.clamp(0, max_index)
+}
+
+fn project_inbox(state: &ClientState, policy: InboxPolicy) -> Vec<Value> {
+    let mut entries: Vec<InboxEntry<'_>> = state
+        .messages
+        .iter()
+        .filter_map(|(map_key, msg)| {
+            let (message_id, room_id) = unread_ids(state, map_key, msg, policy)?;
+            let mentioned =
+                policy.prioritize_mentions && mentions_user(msg, state.user_id.as_str());
+            Some(InboxEntry {
+                mentioned,
+                message_id,
+                room_id,
+                map_key: map_key.as_str(),
+                msg,
+            })
+        })
+        .collect();
+
+    entries.sort_by(|a, b| compare_entries(a, b, policy.prioritize_mentions));
+
+    entries
+        .into_iter()
+        .map(|entry| Value::Object(entry.msg.clone()))
+        .collect()
+}
+
+fn unread_ids(
+    state: &ClientState,
+    map_key: &str,
+    msg: &JsonMap,
+    policy: InboxPolicy,
+) -> Option<(String, String)> {
+    if is_deleted(msg) {
+        return None;
+    }
+
+    let message_id = message_id_of(map_key, msg);
+    if policy.exclude_resolved && state.resolved.contains(&message_id) {
+        return None;
+    }
+
+    if policy.exclude_self
+        && !state.user_id.is_empty()
+        && author_id_of(msg).as_deref() == Some(state.user_id.as_str())
+    {
+        return None;
+    }
+
+    Some((message_id, room_id_of(msg)))
+}
+
+fn compare_entries(a: &InboxEntry<'_>, b: &InboxEntry<'_>, prioritize_mentions: bool) -> Ordering {
+    let priority = if prioritize_mentions {
+        b.mentioned.cmp(&a.mentioned)
+    } else {
+        Ordering::Equal
+    };
+
+    priority
+        .then_with(|| compare_numeric_id(&a.message_id, &b.message_id))
+        .then_with(|| compare_utf8(&a.room_id, &b.room_id))
+        .then_with(|| compare_utf8(a.map_key, b.map_key))
+}
+
+fn is_deleted(msg: &JsonMap) -> bool {
+    match msg.get("deleted") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().map(|v| v != 0.0).unwrap_or(true),
+        Some(Value::String(s)) => !s.is_empty() && s != "false" && s != "0",
+        Some(Value::Array(a)) => !a.is_empty(),
+        Some(Value::Object(_)) => true,
+    }
+}
+
+fn message_id_of(fallback_key: &str, msg: &JsonMap) -> String {
+    match json_id(msg, "message_id") {
+        Some(id) if !id.is_empty() => id,
+        _ => fallback_key.to_string(),
+    }
+}
+
+fn room_id_of(msg: &JsonMap) -> String {
+    json_id(msg, "room_id").unwrap_or_default()
+}
+
+fn author_id_of(msg: &JsonMap) -> Option<String> {
+    json_obj(msg, "from")
+        .and_then(|from| json_id(from, "user_id"))
+        .or_else(|| json_id(msg, "user_id"))
+}
+
+fn mentions_user(msg: &JsonMap, user_id: &str) -> bool {
+    if user_id.is_empty() {
+        return false;
+    }
+
+    let body = match json_obj(msg, "body") {
+        Some(body) => body,
+        None => return false,
+    };
+
+    if let Some(mentions) = json_arr(body, "mentions") {
+        if mentions
+            .iter()
+            .any(|entry| value_matches_user_id(entry, user_id))
+        {
+            return true;
+        }
+    }
+
+    json_str(body, "text").map_or(false, |text| matches_at_mention(text, user_id))
+}
+
+fn value_matches_user_id(value: &Value, user_id: &str) -> bool {
+    match value {
+        Value::String(s) => s == user_id,
+        Value::Number(n) => n.to_string() == user_id,
+        Value::Object(obj) => json_id(obj, "user_id").as_deref() == Some(user_id),
+        _ => false,
+    }
+}
+
+fn matches_at_mention(text: &str, user_id: &str) -> bool {
+    if user_id.is_empty() {
+        return false;
+    }
+
+    if user_id.is_ascii() {
+        let uid = user_id.as_bytes();
+        let bytes = text.as_bytes();
+        for (i, &b) in bytes.iter().enumerate() {
+            if b == b'@' && bytes.len() - (i + 1) >= uid.len() {
+                let candidate = &bytes[i + 1..i + 1 + uid.len()];
+                if candidate.eq_ignore_ascii_case(uid) {
+                    let next = bytes.get(i + 1 + uid.len());
+                    if !matches!(next, Some(&c) if c.is_ascii_alphanumeric() || c == b'_') {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    for (i, ch) in text.char_indices() {
+        if ch == '@' {
+            let rest = &text[i + 1..];
+            let mut rest_chars = rest.chars();
+            let mut matched = true;
+            for uc in user_id.chars() {
+                match rest_chars.next() {
+                    Some(rc) if rc.to_lowercase().eq(uc.to_lowercase()) => {}
+                    _ => {
+                        matched = false;
+                        break;
+                    }
+                }
+            }
+            if matched {
+                let next = rest_chars.next();
+                if !matches!(next, Some(c) if c.is_ascii_alphanumeric() || c == '_') {
+                    return true;
+                }
+            }
+        }
+    }
+
+    false
+}

@@ -1,4 +1,4 @@
 interface:
   display_name: "Configure Apron"
-  short_description: "Generate and verify native Apron chat clients"
-  default_prompt: "Use $configure-apron to customize and build a local Apron client for my team."
+  short_description: "Generate and verify local Swift/Rust Apron Relay clients"
+  default_prompt: "Use $configure-apron to generate and verify local macOS Apron Relay in Swift, switch its language field to Rust with the same tests, and enable mention-first inbox sorting via selective generation."

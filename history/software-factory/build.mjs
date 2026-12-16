@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { lstatSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { extensionFor } from "../dist/ApronFactory.js"
 import { canonicalJson, sha256 } from "./cache.mjs"
 import { validateProduct } from "./prompts.mjs"
@@ -13,7 +14,7 @@ import { validateProduct } from "./prompts.mjs"
 const MODULE_NAMES = ["contracts", "reducer", "inbox", "composer", "workflow", "integration"]
 
 function repoRoot() {
-  return resolve(dirname(new URL(import.meta.url).pathname), "../..")
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 }
 
 function buildPlatformLibrary(supportDir, releaseDir, env) {
@@ -264,6 +265,16 @@ opt-level = "s"
   execFileSync("codesign", ["--force", "--sign", "-", "--timestamp=none", bundleDir], { env, stdio: "inherit" })
   execFileSync("codesign", ["--verify", "--strict", "--verbose", bundleDir], { env, stdio: "inherit" })
 
+  const version=(cmd,...args)=>execFileSync(cmd,args,{env,encoding:"utf8"}).trim()
+  const toolchain={
+    platform:process.platform,architecture:process.arch, deploymentTarget:env.MACOSX_DEPLOYMENT_TARGET,
+    sdk:version("xcrun","--sdk","macosx","--show-sdk-version"),
+    clang:version("clang","--version").split("\n")[0],compiler:compilerName,compilerVersion,
+    cargo:lang==="rust"?version("cargo","--version"):null,
+    builder:sha256(readFileSync(fileURLToPath(import.meta.url))),
+    platformSources:Object.fromEntries(Object.entries(platform.hashes).filter(([key])=>key.startsWith("clients/"))),
+    cargoLock:lang==="rust"?sha256(readFileSync(join(root,"clients/rust/Cargo.lock"))):null
+  }
   const manifest = {
     schema: "apron-factory/build-manifest/v1",
     language: lang,
@@ -271,7 +282,8 @@ opt-level = "s"
     productDigest:sha256(canonicalJson(product)),
     seedDigest:run.hydratedManifestSha256,
     records:run.steps.map(({stepKey,originExecutionId,evidenceDigest,sha256,path})=>({stepKey,originExecutionId,evidenceDigest,sha256,path})),
-    cargoLock:lang==="rust"?sha256(readFileSync(join(root,"clients/rust/Cargo.lock"))):null,
+    toolchain,
+    toolchainSha256:sha256(canonicalJson(toolchain)),
     compiler: compilerName,
     compilerVersion,
     workspaceDir: workDir,

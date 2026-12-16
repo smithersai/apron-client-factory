@@ -1,0 +1,36 @@
+use crate::contracts::{ClientState, JsonMap, Value};
+
+/// Builds the outbound Apron v11 message request payload from composer inputs.
+pub fn build_request(
+    _state: &ClientState,
+    compose: &str,
+    mode: &str,
+    target: &str,
+    room: &str,
+) -> JsonMap {
+    let mut body = JsonMap::new();
+    body.insert("text".to_string(), Value::String(compose.to_string()));
+
+    let mut request = JsonMap::new();
+    request.insert("body".to_string(), Value::Object(body));
+
+    if !room.is_empty() {
+        request.insert("room_id".to_string(), Value::String(room.to_string()));
+    }
+
+    if !target.is_empty() {
+        match mode {
+            "Reply" => {
+                let mut reply_to = JsonMap::new();
+                reply_to.insert("message_id".to_string(), Value::String(target.to_string()));
+                request.insert("reply_to".to_string(), Value::Object(reply_to));
+            }
+            "Edit" => {
+                request.insert("message_id".to_string(), Value::String(target.to_string()));
+            }
+            _ => {}
+        }
+    }
+
+    request
+}

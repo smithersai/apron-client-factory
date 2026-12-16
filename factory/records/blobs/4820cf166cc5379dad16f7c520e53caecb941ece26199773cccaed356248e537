@@ -1,0 +1,53 @@
+# Apron Relay (`apron-v11`) Architecture Specification
+
+## 1. C ABI Boundary
+
+The `integration` module implements the C ABI exported for the shared Objective-C host library in `clients/support` (`clients/support/window.h`):
+
+- `apron_triage() -> 1`: Returns integer `1` (`hostAbi.triage`).
+- `apron_event(json) -> json`: Accepts a UTF-8 JSON event string and returns a JSON response string.
+- `apron_free(ptr)`: Releases a pointer returned by `apron_event`.
+
+Core and feature modules (`contracts`, `reducer`, `inbox`, `composer`, `workflow`) contain no C FFI globals, AppKit UI, networking, or filesystem I/O.
+
+## 2. JSON Event Dispatch Surface
+
+Host events arrive as plain JSON dictionaries and return JSON dictionaries. `integration` dispatches each request to the owning module(s):
+
+| Input Keys | Module(s) | Output Shape |
+| :--- | :--- | :--- |
+| `profile: true` | `workflow` | `{"profile": {"label", "first", "second", "draft"}}` |
+| `focus: <message[]>` | `workflow` | `{"ids": <string[]>}` |
+| `compose: <text>, mode: <string>, target: <message_id>, room: <room_id>` | `composer` | `{"request": <object>}` |
+| `key: "j" / "k", index: <integer>` | `inbox` | `{"index": <integer>}` |
+| `reset: true`, `user: <string>`, `resolved: <string[]>`, `drop: <room_id>`, `frame: <wire dictionary>` (any subset may co-occur) | `reducer`, `inbox` | `{"rooms": <room[]>, "inbox": <message[]>}` |
+
+In state-update responses, `rooms` is an array of room objects (each containing a `messages` array) and `inbox` is a flat array of full message dictionaries; messages carry `from.user_id`. Shared JSON helpers preserve wire JSON objects verbatim via explicit JSON dictionary/value representations, avoiding lossy custom serialization models or nested optional values.
+
+## 3. Shared `ClientState` & Ordering
+
+`contracts` defines the shared `ClientState` structure and pure deterministic comparators:
+
+- **`ClientState`**:
+  - `rooms`: rooms keyed by `room_id`
+  - `messages`: messages keyed globally by `message_id`
+  - `reactions`: per-`(message_id, user_id)` reactions with `log_id`
+  - `memberships`: per-`(room_id, user_id)` memberships with `log_id`
+  - `profiles`: known user profiles keyed by `user_id`
+  - `user_id`: current authenticated `user_id`
+  - `resolved`: locally resolved message IDs
+- **Arbitrary-length decimal numeric ID comparator**: Orders numeric ID strings by mathematical value without 32-bit overflow, supporting 13-digit timestamps and ordering `'2' < '9' < '10' < '12' < '99' < '100' < '101'`.
+- **UTF-8 byte-order comparator**: Orders `room_id`s, member `user_id`s, reaction `user_id`s, and emojis lexicographically by raw UTF-8 byte sequence (`'+' < ':' < '@'`; `'110' < 'general'`; `'🎉' < '👍'`).
+
+## 4. Module Boundaries
+
+Dependencies form a strict DAG so `reducer`, `inbox`, `composer`, and `workflow` can be authored in parallel against `contracts` alone:
+
+- **`contracts`**: Shared `ClientState` types, explicit JSON helpers, numeric and UTF-8 comparators, and module signatures. Depends on nothing.
+- **`reducer`** *(depends on `contracts`)*: Applies `reset`, `user`, `resolved`, `drop`, and `frame` updates to `ClientState` and produces `rooms`.
+- **`inbox`** *(depends on `contracts`)*: Produces the flat `inbox` message array from state and handles `key` (`j`/`k`) `index` navigation.
+- **`composer`** *(depends on `contracts`)*: Builds the outbound `request` object from `compose`, `mode`, `target`, and `room`.
+- **`workflow`** *(depends on `contracts`)*: Provides `profile` (`label`, `first`, `second`, `draft`) and derives `focus` `ids`.
+- **`integration`** *(depends on `contracts`, `reducer`, `inbox`, `composer`, `workflow`)*: Holds `ClientState`, exposes C ABI functions, parses/serializes JSON, and routes events.
+
+No sibling feature module may reference or call another sibling; only `integration` calls all four. Mutable feature policies remain encapsulated within each feature module rather than prescribed by `contracts`.

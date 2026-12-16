@@ -1,0 +1,84 @@
+import Foundation
+
+typealias JSONObject = [String: Any]
+
+struct ClientState {
+    var rooms: [String: JSONObject] = [:]
+    var messages: [String: JSONObject] = [:]
+    var reactions: [String: [String: JSONObject]] = [:]
+    var memberships: [String: [String: JSONObject]] = [:]
+    var profiles: [String: JSONObject] = [:]
+    var user_id: String = ""
+    var resolved: Set<String> = []
+
+    init() {}
+}
+
+func compareUtf8(_ lhs: String, _ rhs: String) -> ComparisonResult {
+    var a = lhs.utf8.makeIterator(), b = rhs.utf8.makeIterator()
+    while true {
+        switch (a.next(), b.next()) {
+        case (.none, .none): return .orderedSame
+        case (.none, .some): return .orderedAscending
+        case (.some, .none): return .orderedDescending
+        case let (.some(x), .some(y)) where x != y:
+            return x < y ? .orderedAscending : .orderedDescending
+        default: continue
+        }
+    }
+}
+
+func compareNumericId(_ lhs: String, _ rhs: String) -> ComparisonResult {
+    let a = Array(lhs.utf8), b = Array(rhs.utf8)
+    if a.isEmpty || b.isEmpty {
+        return a.count == b.count ? .orderedSame : (a.isEmpty ? .orderedAscending : .orderedDescending)
+    }
+    let aNum = a.allSatisfy { $0 >= 0x30 && $0 <= 0x39 }
+    let bNum = b.allSatisfy { $0 >= 0x30 && $0 <= 0x39 }
+    if aNum != bNum { return aNum ? .orderedAscending : .orderedDescending }
+    guard aNum else { return compareUtf8(lhs, rhs) }
+    let sa = a.drop(while: { $0 == 0x30 }), sb = b.drop(while: { $0 == 0x30 })
+    if sa.count != sb.count { return sa.count < sb.count ? .orderedAscending : .orderedDescending }
+    for (x, y) in zip(sa, sb) where x != y { return x < y ? .orderedAscending : .orderedDescending }
+    return .orderedSame
+}
+
+func jsonString(_ obj: JSONObject, _ key: String) -> String? { obj[key] as? String }
+func jsonObject(_ obj: JSONObject, _ key: String) -> JSONObject? { obj[key] as? JSONObject }
+func jsonArray(_ obj: JSONObject, _ key: String) -> [JSONObject]? { obj[key] as? [JSONObject] }
+func jsonStringArray(_ obj: JSONObject, _ key: String) -> [String]? { obj[key] as? [String] }
+
+func jsonBool(_ obj: JSONObject, _ key: String) -> Bool? {
+    guard let n = obj[key] as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return nil }
+    return n.boolValue
+}
+
+func jsonInt(_ obj: JSONObject, _ key: String) -> Int? {
+    guard let n = obj[key] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+    return n.intValue
+}
+
+func parseJSONObject(_ text: String) -> JSONObject? {
+    guard let data = text.data(using: .utf8),
+          let obj = try? JSONSerialization.jsonObject(with: data) as? JSONObject else { return nil }
+    return obj
+}
+
+func encodeJSON(_ value: Any) -> String {
+    guard JSONSerialization.isValidJSONObject(value),
+          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]),
+          let text = String(data: data, encoding: .utf8) else { return "{}" }
+    return text
+}
+
+// Sibling module signatures (implemented separately; called only by integration):
+// reducer.swift:
+//   func reduceEvent(_ event: JSONObject, state: inout ClientState) -> [JSONObject]
+// inbox.swift:
+//   func buildInbox(_ state: ClientState) -> [JSONObject]
+//   func stepInboxIndex(_ state: ClientState, key: String, index: Int) -> Int
+// composer.swift:
+//   func buildComposeRequest(_ event: JSONObject, state: ClientState) -> JSONObject
+// workflow.swift:
+//   func buildWorkflowProfile(_ state: ClientState) -> JSONObject
+//   func deriveFocusIds(_ messages: [JSONObject], state: ClientState) -> [String]

@@ -1,0 +1,118 @@
+import Foundation
+
+private struct InboxPolicy {
+    let prioritizeMentions: Bool
+    let excludeSelf: Bool
+    let excludeResolved: Bool
+
+    static let active = InboxPolicy(
+        prioritizeMentions: false,
+        excludeSelf: true,
+        excludeResolved: true
+    )
+}
+
+private struct InboxEntry {
+    let id: String
+    let message: JSONObject
+}
+
+private func isAsciiIdentByte(_ byte: UInt8) -> Bool {
+    (byte >= 0x30 && byte <= 0x39)
+        || (byte >= 0x41 && byte <= 0x5A)
+        || byte == 0x5F
+        || (byte >= 0x61 && byte <= 0x7A)
+}
+
+private func messageMentionsUser(_ message: JSONObject, userId: String) -> Bool {
+    guard !userId.isEmpty, let body = jsonObject(message, "body") else { return false }
+    if let mentions = jsonStringArray(body, "mentions"), mentions.contains(userId) {
+        return true
+    }
+    guard let text = jsonString(body, "text"), !text.isEmpty else { return false }
+    let token = "@" + userId
+    var searchStart = text.startIndex
+    while searchStart < text.endIndex,
+          let range = text.range(of: token, options: .caseInsensitive, range: searchStart..<text.endIndex) {
+        if range.upperBound == text.endIndex || !isAsciiIdentByte(text.utf8[range.upperBound]) {
+            return true
+        }
+        searchStart = text.index(after: range.lowerBound)
+    }
+    return false
+}
+
+private func messageAuthorId(_ message: JSONObject) -> String {
+    if let from = jsonObject(message, "from"), let userId = jsonString(from, "user_id") {
+        return userId
+    }
+    return jsonString(message, "user_id") ?? ""
+}
+
+private func compareInboxItems(_ lhs: InboxEntry, _ rhs: InboxEntry) -> Bool {
+    let idOrder = compareNumericId(lhs.id, rhs.id)
+    if idOrder != .orderedSame {
+        return idOrder == .orderedAscending
+    }
+    let lhsRoom = jsonString(lhs.message, "room_id") ?? ""
+    let rhsRoom = jsonString(rhs.message, "room_id") ?? ""
+    let roomOrder = compareUtf8(lhsRoom, rhsRoom)
+    if roomOrder != .orderedSame {
+        return roomOrder == .orderedAscending
+    }
+    return compareUtf8(lhs.id, rhs.id) == .orderedAscending
+}
+
+func buildInbox(_ state: ClientState) -> [JSONObject] {
+    let policy = InboxPolicy.active
+    let candidates: [InboxEntry]
+    if !state.messages.isEmpty {
+        candidates = state.messages.map { InboxEntry(id: jsonString($0.value, "message_id") ?? $0.key, message: $0.value) }
+    } else {
+        candidates = state.rooms.values
+            .flatMap { jsonArray($0, "messages") ?? [] }
+            .map { InboxEntry(id: jsonString($0, "message_id") ?? "", message: $0) }
+    }
+
+    let unread = candidates.filter { entry in
+        if jsonBool(entry.message, "deleted") == true { return false }
+        if policy.excludeResolved && state.resolved.contains(entry.id) { return false }
+        if policy.excludeSelf && !state.user_id.isEmpty && messageAuthorId(entry.message) == state.user_id {
+            return false
+        }
+        return true
+    }
+
+    if !policy.prioritizeMentions {
+        return unread.sorted(by: compareInboxItems).map { $0.message }
+    }
+
+    var mentioned: [InboxEntry] = []
+    var regular: [InboxEntry] = []
+    for entry in unread {
+        if messageMentionsUser(entry.message, userId: state.user_id) {
+            mentioned.append(entry)
+        } else {
+            regular.append(entry)
+        }
+    }
+    mentioned.sort(by: compareInboxItems)
+    regular.sort(by: compareInboxItems)
+    return (mentioned + regular).map { $0.message }
+}
+
+func stepInboxIndex(_ state: ClientState, key: String, index: Int) -> Int {
+    let count = buildInbox(state).count
+    guard count > 0 else { return 0 }
+    switch key {
+    case "j":
+        if index >= count - 1 { return count - 1 }
+        if index < 0 { return 0 }
+        return index + 1
+    case "k":
+        if index <= 0 { return 0 }
+        return min(index - 1, count - 1)
+    default:
+        return min(max(index, 0), count - 1)
+    }
+}

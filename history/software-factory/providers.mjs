@@ -134,7 +134,7 @@ export async function createProvider(options = {}) {
     const identity = {
       provider: options.providerId ?? "cli",
       model,
-      tools: options.tools ?? ["input-only-fs"],
+      tools: options.tools ?? (options.providerId === "local-llama" ? ["sandbox-exec","llama-completion"] : ["input-only-fs"]),
     }
     return {
       kind: "offline",
@@ -252,14 +252,16 @@ export async function createProvider(options = {}) {
 
   if (kind === "fixture") {
     // Strictly isolated test harness provider only. Never uses network or repo source trees.
-    const scriptPath = options.fixtureScript ?? process.env.APRON_FACTORY_FIXTURE_SCRIPT
+    assert.ok(process.env.NODE_TEST_CONTEXT,"Fixture authoring is limited to Node tests")
+    const scriptPath = options.fixtureScript
     if (!scriptPath) {
-      throw Error("Fixture provider requires explicit --fixture-script or APRON_FACTORY_FIXTURE_SCRIPT")
+      throw Error("Test fixtures require an explicit script")
     }
     const resolvedScript = realpathSync(resolve(scriptPath))
-    const model = options.model ?? "fixture-model-v1"
+    assert.ok(resolvedScript.startsWith(realpathSync(tmpdir()) + "/apron-factory-test-"))
+    const model = "fixture-model-v1"
     const identity = {
-      provider: options.providerId ?? "fixture",
+      provider: "fixture",
       model,
       tools: ["input-only-fs"],
     }

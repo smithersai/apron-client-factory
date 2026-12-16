@@ -1,0 +1,120 @@
+import Foundation
+
+private struct InboxPolicy {
+    let prioritizeMentions: Bool
+    let excludeSelf: Bool
+    let excludeResolved: Bool
+}
+
+private let activeInboxPolicy = InboxPolicy(
+    prioritizeMentions: true,
+    excludeSelf: true,
+    excludeResolved: true
+)
+
+private func isAsciiIdentByte(_ byte: UInt8) -> Bool {
+    (byte >= 0x41 && byte <= 0x5A)
+        || (byte >= 0x61 && byte <= 0x7A)
+        || (byte >= 0x30 && byte <= 0x39)
+        || byte == 0x5F
+}
+
+private func containsMentionToken(_ text: String, userId: String) -> Bool {
+    let needle = "@" + userId
+    var cursor = text.startIndex
+    while cursor < text.endIndex,
+          let range = text.range(of: needle, options: [.caseInsensitive], range: cursor..<text.endIndex) {
+        if range.upperBound == text.endIndex || !isAsciiIdentByte(text.utf8[range.upperBound]) {
+            return true
+        }
+        cursor = text.index(after: range.lowerBound)
+    }
+    return false
+}
+
+private func mentionsUser(_ message: JSONObject, userId: String) -> Bool {
+    guard !userId.isEmpty, let body = jsonObject(message, "body") else { return false }
+    if let mentions = jsonStringArray(body, "mentions"), mentions.contains(userId) {
+        return true
+    }
+    guard let text = jsonString(body, "text") else { return false }
+    return containsMentionToken(text, userId: userId)
+}
+
+private func messageAuthorId(_ message: JSONObject) -> String {
+    guard let from = jsonObject(message, "from") else { return "" }
+    return jsonString(from, "user_id") ?? ""
+}
+
+private func collectProjectedMessages(_ state: ClientState) -> [(message: JSONObject, id: String, roomId: String)] {
+    var collected: [(message: JSONObject, id: String, roomId: String)] = []
+    var messagesByRoom: [String: [(message: JSONObject, id: String)]]? = nil
+
+    for (roomKey, room) in state.rooms {
+        let roomId = jsonString(room, "room_id") ?? roomKey
+        if let roomMessages = jsonArray(room, "messages") {
+            for message in roomMessages {
+                let messageId = jsonString(message, "message_id") ?? ""
+                let msgRoomId = jsonString(message, "room_id") ?? roomId
+                collected.append((message, messageId, msgRoomId))
+            }
+        } else {
+            if messagesByRoom == nil {
+                var grouped: [String: [(message: JSONObject, id: String)]] = [:]
+                for (msgKey, message) in state.messages {
+                    let msgRoomId = jsonString(message, "room_id") ?? ""
+                    let msgId = jsonString(message, "message_id") ?? msgKey
+                    grouped[msgRoomId, default: []].append((message, msgId))
+                }
+                messagesByRoom = grouped
+            }
+            for entry in messagesByRoom?[roomId] ?? [] {
+                collected.append((entry.message, entry.id, roomId))
+            }
+        }
+    }
+    return collected
+}
+
+func buildInbox(_ state: ClientState) -> [JSONObject] {
+    var entries: [(message: JSONObject, id: String, roomId: String, mentioned: Bool)] = []
+
+    for item in collectProjectedMessages(state) {
+        if jsonBool(item.message, "deleted") == true { continue }
+        if activeInboxPolicy.excludeSelf && !state.user_id.isEmpty && messageAuthorId(item.message) == state.user_id {
+            continue
+        }
+        if activeInboxPolicy.excludeResolved && state.resolved.contains(item.id) { continue }
+        let mentioned = activeInboxPolicy.prioritizeMentions && mentionsUser(item.message, userId: state.user_id)
+        entries.append((item.message, item.id, item.roomId, mentioned))
+    }
+
+    entries.sort { lhs, rhs in
+        if activeInboxPolicy.prioritizeMentions && lhs.mentioned != rhs.mentioned {
+            return lhs.mentioned
+        }
+        let idOrder = compareNumericId(lhs.id, rhs.id)
+        if idOrder != .orderedSame {
+            return idOrder == .orderedAscending
+        }
+        return compareUtf8(lhs.roomId, rhs.roomId) == .orderedAscending
+    }
+
+    return entries.map { $0.message }
+}
+
+func stepInboxIndex(_ state: ClientState, key: String, index: Int) -> Int {
+    let count = buildInbox(state).count
+    guard count > 0 else { return 0 }
+    let maxIndex = count - 1
+    switch key {
+    case "j":
+        let next = index >= maxIndex ? maxIndex : index + 1
+        return max(0, next)
+    case "k":
+        let prev = index <= 0 ? 0 : index - 1
+        return min(maxIndex, prev)
+    default:
+        return min(max(index, 0), maxIndex)
+    }
+}

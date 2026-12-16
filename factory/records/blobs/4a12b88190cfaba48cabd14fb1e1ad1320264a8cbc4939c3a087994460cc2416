@@ -1,0 +1,69 @@
+import Foundation
+import Darwin
+
+private let stateLock = NSLock()
+private var clientState = ClientState()
+private var projectedRooms: [JSONObject] = []
+private let stateEventKeys = ["reset", "user", "resolved", "drop", "frame"]
+
+@_cdecl("apron_triage")
+public func apron_triage() -> Int32 {
+    Int32(1)
+}
+
+@_cdecl("apron_event")
+public func apron_event(_ json: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+    guard let json,
+          let text = String(data: Data(bytes: json, count: Int(strlen(json))), encoding: .utf8),
+          let event = parseJSONObject(text) else {
+        return strdup("{}")
+    }
+
+    stateLock.lock()
+    defer { stateLock.unlock() }
+
+    let response = dispatchEvent(event)
+    return strdup(encodeJSON(response))
+}
+
+@_cdecl("apron_free")
+public func apron_free(_ ptr: UnsafeMutablePointer<CChar>?) {
+    free(ptr)
+}
+
+private func dispatchEvent(_ event: JSONObject) -> JSONObject {
+    if jsonBool(event, "profile") == true {
+        return ["profile": buildWorkflowProfile(clientState)]
+    }
+    if let messages = jsonArray(event, "focus") {
+        return ["ids": deriveFocusIds(messages, state: clientState)]
+    }
+    if jsonString(event, "compose") != nil {
+        return buildComposeRequest(event, state: clientState)
+    }
+    if let key = jsonString(event, "key") {
+        let index = jsonInt(event, "index") ?? 0
+        let projected = makeProjectedState(clientState, rooms: projectedRooms)
+        return ["index": stepInboxIndex(projected, key: key, index: index)]
+    }
+    if stateEventKeys.contains(where: { event[$0] != nil }) {
+        let rooms = reduceEvent(event, state: &clientState)
+        projectedRooms = rooms
+        let projected = makeProjectedState(clientState, rooms: rooms)
+        return ["rooms": rooms, "inbox": buildInbox(projected)]
+    }
+    return [:]
+}
+
+private func makeProjectedState(_ state: ClientState, rooms: [JSONObject]) -> ClientState {
+    var projected = state
+    var roomMap: [String: JSONObject] = [:]
+    roomMap.reserveCapacity(rooms.count)
+    for room in rooms {
+        if let roomId = jsonString(room, "room_id"), !roomId.isEmpty {
+            roomMap[roomId] = room
+        }
+    }
+    projected.rooms = roomMap
+    return projected
+}

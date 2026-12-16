@@ -4,8 +4,9 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual as same } from "node:util"
 import { control, grade } from "../apron/eval.mjs"
 import { cases as fuzzCases, seed as FUZZ_SEED } from "../factory/hidden.mjs"
@@ -15,7 +16,7 @@ import { canonicalJson, sha256 } from "./cache.mjs"
 import { validateProduct, validateWorkflowProfile } from "./prompts.mjs"
 
 function repoRoot() {
-  return resolve(dirname(new URL(import.meta.url).pathname), "../..")
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 }
 
 const sandbox = join(repoRoot(), "history/software-factory/offline.sb")
@@ -58,10 +59,13 @@ function runObserver(buildManifest) {
   const phases = {}
   const home = join(obsDir, profileId)
   mkdirSync(home,{ mode:0o700 })
+  const driver=join(home,"observer")
+  copyFileSync(observerBin,driver)
+  assert.equal(sha256(readFileSync(driver)),sha256(readFileSync(observerBin)))
   for (const phase of ["first", "restart"]) {
     const stdout = execFileSync(
       "/usr/bin/sandbox-exec",
-      ["-D", "WORK=" + home, "-f", sandbox, observerBin, profileId, phase],
+      ["-D", "WORK=" + home, "-f", sandbox, driver, profileId, phase],
       { env:{ HOME:home,TMPDIR:home,CFFIXED_USER_HOME:home,PATH:"/usr/bin:/bin" }, cwd:home, encoding: "utf8", timeout: 60_000, maxBuffer: 16 * 1024 * 1024 },
     )
     writeFileSync(join(obsDir, `Relay-${phase}.json`), stdout, { mode: 0o600 })
@@ -173,6 +177,15 @@ export function verifyInboxPolicy(buildDir, product) {
     msg("ops", "105", "self", "own message excluded from inbox"),
     { key: "j", index: 0 },
     { resolved: ["12"] },
+    { resolved: ["20"] },
+    { resolved: [] },
+    { frame: { method: "room_update", params: {
+      joined: [{ room_id: "dev", title: "Builds", log_id: "500" }],
+      updated: [{ room_id: "ops", title: "Alerts", log_id: "502" }],
+      memberships: [{ room_id: "dev", log_id: "503", members: [{user: {user_id: "peer", name:"Kim"},joined:true}] }]
+    }}},
+    { frame: {method: "room_update", params: {updated: [{room_id:"ops",title:"Stale",log_id:"42"}]}}}
+
   ]
   const out = invoke("Relay", events, buildDir)
   const beforeResolve = out[6].inbox.map((m) => m.message_id)
@@ -187,8 +200,16 @@ export function verifyInboxPolicy(buildDir, product) {
   const expectedAfter = expectedBefore.filter((id) => id !== "12")
   assert.deepEqual(afterResolve, expectedAfter, "Resolved message must disappear while preserving inbox ordering")
 
+  assert.deepEqual(out[9].inbox.map(m=>m.message_id),expectedBefore.filter(id=>id!=="20"),"Resolved snapshot must replace prior IDs")
+  assert.deepEqual(out[10].inbox.map(m=>m.message_id),expectedBefore,"Undo must restore all unread IDs")
+  for(const state of out.slice(11)){
+    assert.deepEqual(state.rooms.map(r=>[r.room_id,r.title]),[["dev","Builds"],["ops","Alerts"]])
+    assert.deepEqual(state.rooms[0].members,[{user_id:"peer",name:"Kim"}])
+  }
   return {
     ok: true,
+    afterUndoOrder:out[10].inbox.map(m=>m.message_id),
+    roomTitles:out.at(-1).rooms.map(r=>r.title),
     prioritizeMentions,
     observedOrder: beforeResolve,
     afterResolveOrder: afterResolve,
@@ -315,6 +336,17 @@ export async function verifyBuiltClient({ buildDir, product }) {
   assert.equal(buildManifest.language, product.language, "Build language differs from product.json")
 
   assert.equal(buildManifest.productDigest,sha256(canonicalJson(product)))
+  assert.equal(buildManifest.toolchainSha256,sha256(canonicalJson(buildManifest.toolchain)))
+  assert.equal(buildManifest.toolchain.builder,sha256(readFileSync(join(repoRoot(),"history/software-factory/build.mjs"))))
+  const run=JSON.parse(readFileSync(join(buildManifest.workspaceDir,"..","run-report.json")))
+  assert.equal(run.executionId,buildManifest.executionId)
+  assert.equal(run.hydratedManifestSha256,buildManifest.seedDigest)
+  assert.deepEqual(run.steps.map(({stepKey,originExecutionId,evidenceDigest,sha256,path})=>({stepKey,originExecutionId,evidenceDigest,sha256,path})),buildManifest.records)
+  for(const {path,sha256:digest} of buildManifest.records){
+    assert.ok(/^(src\/[a-z]+\.(rs|swift)|spec\/architecture\.md)$/.test(path))
+    assert.equal(digest,sha256(readFileSync(join(buildManifest.workspaceDir,path))))
+    if(path.startsWith("src/"))assert.equal(digest,buildManifest.inputs[path])
+  }
   assert.equal(buildManifest.buildDir,dir)
   for (const file of ["main.c","window.h","window.m"]) {
     const path="clients/support/"+file
@@ -368,6 +400,9 @@ export async function verifyBuiltClient({ buildDir, product }) {
   const report = {
     schema: "apron-factory/verification-report/v1",
     language: buildManifest.language,
+    executionId:buildManifest.executionId,
+    toolchainSha256:buildManifest.toolchainSha256,
+    manifestSha256:sha256(readFileSync(manifestPath)),
     compiler: buildManifest.compiler,
     compilerVersion: buildManifest.compilerVersion,
     executableSha256: buildManifest.executableSha256,

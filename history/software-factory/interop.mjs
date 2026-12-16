@@ -3,16 +3,17 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawn } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { DatabaseSync } from "node:sqlite"
 import { setTimeout as delay } from "node:timers/promises"
 import { sha256 } from "./cache.mjs"
 import { startLoopbackApronServer } from "./loopback-server.mjs"
 
 function repoRoot() {
-  return resolve(dirname(new URL(import.meta.url).pathname), "../..")
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 }
 
 function linkExchangeBinary(exchangeO, buildDir, outBin, env) {
@@ -22,6 +23,7 @@ function linkExchangeBinary(exchangeO, buildDir, outBin, env) {
   assert.equal(manifest.coreObject,manifest.language==="swift"?"core_swift.o":"librelay.a")
   const accepted=JSON.parse(readFileSync(join(buildDir,"verification-report.json")))
   assert.equal(accepted.ok,true)
+  assert.equal(accepted.manifestSha256,sha256(readFileSync(join(buildDir,"build-manifest.json"))))
   assert.equal(accepted.executableSha256,manifest.executableSha256)
   const releaseDir = join(buildDir, "release")
   const windowO = join(releaseDir, "window.o")
@@ -91,9 +93,14 @@ async function runDirection({ workDir, runtimeSb, senderBin, senderName, replier
   function launch(bin, role, name) {
     const home = join(dir, role)
     mkdirSync(home, { recursive: true, mode: 0o700 })
+    // AppKit inspects its own executable for bundle metadata. Keep the linked test
+    // driver in the isolated home so /Users and Keychain remain inaccessible.
+    const driver=join(home,"exchange")
+    copyFileSync(bin,driver)
+    assert.equal(sha256(readFileSync(driver)),sha256(readFileSync(bin)))
     const child = spawn(
       "/usr/bin/sandbox-exec",
-      ["-D", "WORK=" + home, "-p", runtimeProfile, bin, role, wsUrl, name],
+      ["-D", "WORK=" + home, "-p", runtimeProfile, driver, role, wsUrl, name],
       { cwd: home, env: baseEnv(home), stdio: ["ignore", "pipe", "inherit"], timeout: 30_000 },
     )
     children.push(child)

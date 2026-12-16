@@ -1,0 +1,115 @@
+mod composer;
+mod contracts;
+mod inbox;
+mod reducer;
+mod workflow;
+
+use std::ffi::{c_char, CStr, CString};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+use contracts::{
+    json_arr, json_bool, json_i64, json_id, json_str, parse_json_obj, to_json_string, ClientState,
+    JsonMap, Value,
+};
+
+static STATE: OnceLock<Mutex<ClientState>> = OnceLock::new();
+
+fn state_lock() -> MutexGuard<'static, ClientState> {
+    let mutex = STATE.get_or_init(|| Mutex::new(ClientState::default()));
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+fn into_c_string(s: String) -> *mut c_char {
+    match CString::new(s) {
+        Ok(cstr) => cstr.into_raw(),
+        Err(_) => CString::new("{}").unwrap_or_default().into_raw(),
+    }
+}
+
+fn is_state_event(event: &JsonMap) -> bool {
+    ["reset", "user", "resolved", "drop", "frame"]
+        .iter()
+        .any(|key| event.contains_key(*key))
+}
+
+fn dispatch_event(state: &mut ClientState, event: &JsonMap) -> JsonMap {
+    let mut out = JsonMap::new();
+
+    if json_bool(event, "profile") == Some(true) {
+        out.insert(
+            "profile".to_string(),
+            Value::Object(workflow::build_profile(state)),
+        );
+        return out;
+    }
+
+    if let Some(messages) = json_arr(event, "focus") {
+        let ids = workflow::focus_ids(state, messages)
+            .into_iter()
+            .map(Value::String)
+            .collect();
+        out.insert("ids".to_string(), Value::Array(ids));
+        return out;
+    }
+
+    if let Some(compose) = json_str(event, "compose") {
+        let mode = json_str(event, "mode").unwrap_or("");
+        let target = json_id(event, "target").unwrap_or_default();
+        let room = json_id(event, "room").unwrap_or_default();
+        let request = composer::build_request(state, compose, mode, &target, &room);
+        out.insert("request".to_string(), Value::Object(request));
+        return out;
+    }
+
+    if let Some(key) = json_str(event, "key") {
+        let index = json_i64(event, "index").unwrap_or(0);
+        let next = inbox::navigate(state, key, index);
+        out.insert("index".to_string(), Value::from(next));
+        return out;
+    }
+
+    if is_state_event(event) {
+        let rooms = reducer::apply_event(state, event);
+        let items = inbox::build_inbox(state);
+        out.insert("rooms".to_string(), Value::Array(rooms));
+        out.insert("inbox".to_string(), Value::Array(items));
+        return out;
+    }
+
+    out
+}
+
+#[no_mangle]
+pub extern "C" fn apron_triage() -> i32 {
+    1
+}
+
+#[no_mangle]
+pub extern "C" fn apron_event(json: *const c_char) -> *mut c_char {
+    if json.is_null() {
+        return into_c_string("{}".to_string());
+    }
+    let raw = match unsafe { CStr::from_ptr(json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return into_c_string("{}".to_string()),
+    };
+    let event = match parse_json_obj(raw) {
+        Ok(obj) => obj,
+        Err(_) => return into_c_string("{}".to_string()),
+    };
+    let mut state = state_lock();
+    let out = dispatch_event(&mut state, &event);
+    into_c_string(to_json_string(&out))
+}
+
+#[no_mangle]
+pub extern "C" fn apron_free(ptr: *mut c_char) {
+    if !ptr.is_null() {
+        unsafe {
+            drop(CString::from_raw(ptr));
+        }
+    }
+}

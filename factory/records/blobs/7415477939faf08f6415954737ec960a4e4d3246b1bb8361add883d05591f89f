@@ -1,0 +1,41 @@
+import Foundation
+
+/// Configurable focus filter and quick-reply draft policy.
+private struct WorkflowProfile {
+    let label: String
+    let triggers: [String]
+    let draft: String
+}
+
+private let activeWorkflowProfile = WorkflowProfile(
+    label: "On Call",
+    triggers: ["incident", "outage"],
+    draft: "I am investigating this now and will share an update shortly."
+)
+
+/// Returns the active workflow profile metadata and editable draft template.
+func buildWorkflowProfile(_ state: ClientState) -> JSONObject {
+    [
+        "label": activeWorkflowProfile.label,
+        "first": activeWorkflowProfile.triggers[0],
+        "second": activeWorkflowProfile.triggers[1],
+        "draft": activeWorkflowProfile.draft
+    ]
+}
+
+/// Returns candidate message IDs whose body text matches any configured trigger, preserving input order.
+func deriveFocusIds(_ messages: [JSONObject], state: ClientState) -> [String] {
+    var ids: [String] = []
+    ids.reserveCapacity(messages.count)
+    for message in messages {
+        guard let messageId = jsonString(message, "message_id"),
+              let body = jsonObject(message, "body"),
+              let text = jsonString(body, "text") else {
+            continue
+        }
+        if activeWorkflowProfile.triggers.contains(where: { !$0.isEmpty && text.range(of: $0, options: .caseInsensitive) != nil }) {
+            ids.append(messageId)
+        }
+    }
+    return ids
+}

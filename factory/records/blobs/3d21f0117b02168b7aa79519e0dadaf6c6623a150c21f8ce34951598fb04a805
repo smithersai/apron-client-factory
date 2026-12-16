@@ -1,0 +1,60 @@
+import Darwin
+import Foundation
+
+private let stateLock = NSLock()
+private var clientState = ClientState()
+
+@_cdecl("apron_triage")
+public func apron_triage() -> Int32 {
+    Int32(1)
+}
+
+@_cdecl("apron_event")
+public func apron_event(_ rawJSON: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+    guard let rawJSON = rawJSON,
+          let event = parseJSONObject(String(cString: rawJSON)) else {
+        return strdup("{}")
+    }
+
+    stateLock.lock()
+    defer { stateLock.unlock() }
+
+    let response = dispatchEvent(event, state: &clientState)
+    return strdup(encodeJSON(response))
+}
+
+@_cdecl("apron_free")
+public func apron_free(_ ptr: UnsafeMutablePointer<CChar>?) {
+    guard let ptr = ptr else { return }
+    free(ptr)
+}
+
+private func dispatchEvent(_ event: JSONObject, state: inout ClientState) -> JSONObject {
+    if jsonBool(event, "profile") == true {
+        return ["profile": buildWorkflowProfile(state)]
+    }
+    if let messages = jsonArray(event, "focus") {
+        return ["ids": deriveFocusIds(messages, state: state)]
+    }
+    if jsonString(event, "compose") != nil {
+        return buildComposeRequest(event, state: state)
+    }
+    if let key = jsonString(event, "key") {
+        let index = jsonInt(event, "index") ?? 0
+        return ["index": stepInboxIndex(state, key: key, index: index)]
+    }
+    if isStateEvent(event) {
+        let rooms = reduceEvent(event, state: &state)
+        let inbox = buildInbox(state)
+        return ["rooms": rooms, "inbox": inbox]
+    }
+    return [:]
+}
+
+private func isStateEvent(_ event: JSONObject) -> Bool {
+    jsonBool(event, "reset") != nil
+        || jsonString(event, "user") != nil
+        || jsonStringArray(event, "resolved") != nil
+        || jsonString(event, "drop") != nil
+        || jsonObject(event, "frame") != nil
+}

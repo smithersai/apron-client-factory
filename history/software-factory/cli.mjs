@@ -46,8 +46,8 @@ Commands:
 
   record            Explicit recording mode (starts EMPTY; reuses cache hits, generates misses)
                     --product <path> --out <dir> [--seed <dir>] [--write-seed <dir>]
-                    --provider <cli|local|fixture> [--cli-cmd <cmd>] [--model <id>]
-                    [--provider-id <id>] [--local-dir <dir>] [--fixture-script <path>]
+                    --provider <cli|local> [--cli-cmd <cmd>] [--model <id>]
+                    [--provider-id <id>] [--local-dir <dir>]
 
   replay            Strict offline cold clean replay (ZERO inference, ZERO network/git)
                     --product <path> --seed <dir> --out <dir>
@@ -60,7 +60,7 @@ Commands:
 
   prove-cold-miss   Prove Swift offline replay (7 hits) + selective cold Rust miss with Swift seed only
                     --product <path> --swift-seed <dir> --out <dir>
-                    [--record-rust --write-seed <dir> --provider <cli|local|fixture> --cli-cmd <cmd> --model <id>]
+                    [--record-rust --write-seed <dir> --provider <cli|local> --cli-cmd <cmd> --model <id>]
 
   verify-seed       Fail-closed cryptographic audit of a portable seed directory
                     --seed <dir> [--expect-seed-digest <sha256>]
@@ -135,7 +135,6 @@ export async function main(argv = process.argv.slice(2)) {
       model: opts.model,
       cliCmd: opts["cli-cmd"],
       localDir: opts["local-dir"],
-      fixtureScript: opts["fixture-script"],
       onStep: (s) => console.error(`[${s.cache.toUpperCase()}] ${s.action} -> ${s.path} (${Math.round(s.elapsedMs)}ms, key=${s.stepKey.slice(0, 18)}...)`),
     })
     console.log(JSON.stringify(report, null, 2))
@@ -174,7 +173,6 @@ export async function main(argv = process.argv.slice(2)) {
       model: opts.model,
       cliCmd: opts["cli-cmd"],
       localDir: opts["local-dir"],
-      fixtureScript: opts["fixture-script"],
     })
     console.log(JSON.stringify(proof, null, 2))
     return

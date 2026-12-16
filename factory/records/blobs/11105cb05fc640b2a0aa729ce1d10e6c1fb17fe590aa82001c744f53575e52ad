@@ -1,0 +1,24 @@
+import Foundation
+
+func buildComposeRequest(_ event: JSONObject, state: ClientState) -> JSONObject {
+    let text = jsonString(event, "compose") ?? ""
+    let mode = jsonString(event, "mode") ?? ""
+    let target = jsonString(event, "target") ?? ""
+    let room = jsonString(event, "room") ?? ""
+
+    var request: JSONObject = ["body": ["text": text] as JSONObject]
+    if !room.isEmpty {
+        request["room_id"] = room
+    }
+    if !target.isEmpty {
+        switch mode {
+        case "Reply":
+            request["reply_to"] = ["message_id": target] as JSONObject
+        case "Edit":
+            request["message_id"] = target
+        default:
+            break
+        }
+    }
+    return ["request": request]
+}
