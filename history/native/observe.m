@@ -540,7 +540,7 @@ static int visit(NSURL *redirect, NSString *host, NSString *path) {
         if (socket || !signingIn) failure(__LINE__);
         NSString *response=[prefix stringByAppendingString:next[@"state"]];
         if ([bad isEqual:@"mismatch"]) response=old;
-        if ([bad isEqual:@"denied"]) response=[response stringByAppendingString:@"&error=access_denied"];
+        if ([bad isEqual:@"denied"]) response=[NSString stringWithFormat:@"%@?error=access_denied&state=%@",next[@"redirect_uri"],next[@"state"]];
         if ([bad isEqual:@"duplicate"]) response=[response stringByAppendingString:@"&code=second"];
         if ([bad isEqual:@"issuer"]) response=[response stringByAppendingString:@"&iss=https://other.invalid"];
         if ([bad isEqual:@"path"]) response=[response stringByReplacingOccurrencesOfString:@"signed-in" withString:@"wrong"];
@@ -548,8 +548,17 @@ static int visit(NSURL *redirect, NSString *host, NSString *path) {
                                                         code:ASWebAuthenticationSessionErrorCodeCanceledLogin userInfo:nil]);
         else self.finish([NSURL URLWithString:response],nil);
         if (socket || connected || signingIn || credential || redemption) failure(__LINE__);
+        BOOL expectedCancel=[bad isEqual:@"denied"] || [bad isEqual:@"canceled"];
+        if (![status.stringValue isEqual:expectedCancel?@"Sign-in canceled":@"Invalid sign-in reply · Start again"]) failure(__LINE__);
         rejectedCallbacks++;
     }
+    args=[self startAccount:page];
+    self.finish([NSURL URLWithString:[prefix stringByAppendingString:args[@"state"]]],nil);
+    [self consume:[self accountBanner]];
+    NSDictionary *refused=first(drain((Peer *)socket),@"auth");
+    [self consume:@{@"id":refused[@"id"],@"error":@{@"name":@"denied",@"message":@"never show raw auth errors"}}];
+    if (![status.stringValue isEqual:@"Server rejected sign-in · Start again"] || connected || redemption || credential)
+        failure(__LINE__);
     args=[self startAccount:page];
     NSURL *callback=[NSURL URLWithString:[NSString stringWithFormat:@"%@%@&iss=https://accounts.invalid",prefix,args[@"state"]]];
     self.finish(callback,nil);

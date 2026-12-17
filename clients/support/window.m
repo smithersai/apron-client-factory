@@ -149,6 +149,7 @@ static NSURL *readCallback(int fd, NSString *redirect, NSString *expected) {
 @interface BrowserLogin : NSObject
 @property(nonatomic,readonly) NSURL *url;
 @property(nonatomic,readonly) NSString *state;
+@property(nonatomic,readonly) BOOL declined;
 - (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external redirect:(NSString *)redirect;
 - (NSDictionary *)redeem:(NSURL *)callback;
 @end
@@ -191,8 +192,11 @@ static NSURL *readCallback(int fd, NSString *redirect, NSString *expected) {
         if (args[item.name] || !item.value) return nil;
         args[item.name]=item.value;
     }
-    if (args[@"error"] || ![args[@"state"] isEqual:_state] || !str(args[@"code"]).length ||
-        (args[@"iss"] && ![args[@"iss"] isEqual:_origin])) return nil;
+    if (![args[@"state"] isEqual:_state] || (args[@"iss"] && ![args[@"iss"] isEqual:_origin])) return nil;
+    if (args[@"error"] || !str(args[@"code"]).length) {
+        _declined=[args[@"error"] isEqual:@"access_denied"] && !args[@"code"];
+        return nil;
+    }
     return @{@"scheme":@"external",@"code":args[@"code"],@"client_id":clientID,
              @"redirect_uri":_redirect,@"code_verifier":verifier};
 }
@@ -950,8 +954,10 @@ static NSString *fold(NSString *value) {
         client->login=nil; client->browser=nil;
         client->redemption=error ? nil : [attempt redeem:callback];
         if (!client->redemption) {
-            [client disconnect];
-            [client refresh:error.code==ASWebAuthenticationSessionErrorCodeCanceledLogin?@"Sign-in canceled":@"Sign-in failed · Try again"];
+            BOOL canceled=attempt.declined || (!client->useSafari && error.code==ASWebAuthenticationSessionErrorCodeCanceledLogin);
+            NSString *message=canceled?@"Sign-in canceled":!error?@"Invalid sign-in reply · Start again":
+                client->useSafari?@"Could not open Safari":@"Browser unavailable · Try Safari";
+            [client disconnect]; [client refresh:message];
             return;
         }
         if (client->useSafari) [NSApp activateIgnoringOtherApps:YES];
@@ -1211,7 +1217,11 @@ static NSString *fold(NSString *value) {
     if (frame[@"error"]) {
         NSDictionary *error=dict(frame[@"error"]);
         if ([op isEqual:@"auth"]) {
-            [self disconnect]; [self refresh:@"Sign-in failed · Try again"]; return;
+            // Keep server text and credential material out of the UI.
+            NSString *message=redemption?@"Server rejected sign-in · Start again":
+                signingIn?@"Server refused browser sign-in":credential.length?@"Session rejected · Sign in again":@"Guest access denied";
+            if ([error[@"name"] isEqual:@"rate_limited"]) message=@"Too many attempts · Wait before retrying";
+            [self disconnect]; [self refresh:message]; return;
         }
         NSNumber *delay=dict(error[@"data"])[@"retry_after"];
         if ([delay isKindOfClass:NSNumber.class] && delay.doubleValue>0) {
