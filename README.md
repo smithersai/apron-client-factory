@@ -4,15 +4,17 @@ Clone https://github.com/smithersai/apron-client-factory and read .agents/skills
 
 Build a native macOS Apron client from [one editable brief](factory/product.json) and a [Smithers workflow](factory/ApronFactory.vibe). The agent saves your choices, shows what can be reused, and gives you a local app, screenshots and a test report.
 
+[![Claude Code reads the Apron skill, saves a Swift brief, checks all seven records, builds Relay and shows the native inbox and reply view](docs/agent-build.gif)](docs/agent-build.png)
+
+*Condensed replay of a real Claude Code session after setup. We asked for Swift, mentions first, the Ember accent, large text and `/` to search. The factory reused all seven records and passed 41 desktop checks offline. Messages are fictional.*
+
+[Open the full-size result](docs/agent-build.png) · [Watch Relay in use](docs/relay.gif) · [Compare the default inbox](docs/relay.png)
+
 | Pick a path | Try it |
 | --- | --- |
 | [Design](.agents/skills/apron-design/SKILL.md) | Compare Ember and Teal, large text, private startup and / to search |
 | [Features](.agents/skills/apron-behavior/SKILL.md) | Put mentions first or plan an editable support reply |
 | [Tests](.agents/skills/apron-testing/SKILL.md) | Compare Swift and Rust, keyboard behavior and a local two-way exchange |
-
-[![Relay local demo](docs/relay.gif)](docs/relay.png)
-
-*Local demo with fictional data.*
 
 Swift and Rust with chronological inboxes and Swift with mentions first replay offline after [setup](.agents/skills/configure-apron/references/runbook.md). All appearance choices work with these records. New behavior can require opt-in hosted Gemini authoring and code review.
 
