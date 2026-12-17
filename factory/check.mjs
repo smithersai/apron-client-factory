@@ -55,6 +55,9 @@ for(const [name,product] of Object.entries(variants)){
   assert.equal(build.executableSha256,proof.executableSha256)
   assert.equal(proof.ok,true)
   assert.equal(proof.presentation.ok,true)
+  assert.equal(proof.account.guestWrites,0)
+  assert.equal(proof.account.draftTransfer,"explicit")
+  assert.equal(proof.account.pkce,true)
   if(name==="presenter"){
     assert.equal(proof.previews.length,8)
     assert.equal(new Set(proof.previews.map(p=>p.sha256)).size,8)

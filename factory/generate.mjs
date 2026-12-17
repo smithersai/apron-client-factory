@@ -256,7 +256,7 @@ function printReport({
       `Executable:    ${buildManifest.executable} (sha256: ${buildManifest.executableSha256})`,
       `Compiler:      ${buildManifest.compilerVersion}`,
       `Signing:       ad hoc signed (local testing only)`,
-      `Verification:  PASS (Apron Desktop v11 ${verification.apronDesktopV11.passed}/${verification.apronDesktopV11.total}, triage ${verification.triage.passed}/${verification.triage.total}, workflow pass, inbox policy pass, AppKit choices pass, fuzz ${verification.propertyFuzz.cases} cases/${verification.propertyFuzz.events} events, ${verification.negativeControls.checkedMutants} negative controls)`,
+      `Verification:  PASS (Apron Desktop v11 ${verification.apronDesktopV11.passed}/${verification.apronDesktopV11.total}, triage ${verification.triage.passed}/${verification.triage.total}, workflow pass, inbox policy pass, AppKit choices pass, offline account checks pass, fuzz ${verification.propertyFuzz.cases} cases/${verification.propertyFuzz.events} events, ${verification.negativeControls.checkedMutants} negative controls)`,
       ...(verification.previews.length ? [`Previews:      ${join(buildManifest.buildDir, "previews")} (fictional messages)`] : []),
       `Verify report: ${join(buildManifest.buildDir, "verification-report.json")}`,
     )

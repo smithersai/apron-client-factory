@@ -395,7 +395,11 @@ export async function verifyBuiltClient({ buildDir, product, preview = false }) 
   // 2. Independent history/native/observe.m offscreen AppKit integration test (first + restart, outbound IP denied).
   const observed = runObserver(buildManifest, preview)
   const presentation = verifyPresentation(product, observed)
-  const { rendering, draft, triage, customSession, presentation: _presentation, ...session } = observed.first
+  const { account, rendering, draft, triage, customSession, presentation: _presentation, ...session } = observed.first
+  assert.deepEqual(account, {
+    guestWrites: 0, rejectedPages: 4, rejectedCallbacks: 6, pkce: true,
+    draftTransfer: "explicit", reconnect: "token", deniedDraft: "kept",
+  }, "AppKit account sign-in, permissions or draft checks did not pass")
   assert.equal(customSession, true, "observe.m customSession must pass for configured workflow profile")
   assert.ok(triage && observed.restart.triage, "observe.m must execute triage path (apron_triage() == 1)")
 
@@ -443,6 +447,7 @@ export async function verifyBuiltClient({ buildDir, product, preview = false }) 
     apronDesktopV11: evalScore,
     triage: triageScore,
     presentation,
+    account,
     previews: observed.previews,
     workflow: workflowScore,
     inboxPolicy: inboxPolicyScore,

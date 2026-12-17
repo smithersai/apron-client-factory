@@ -3,6 +3,7 @@
 // All UI, transport and persistence callbacks cross the main queue.
 #import <Cocoa/Cocoa.h>
 #import <Security/Security.h>
+#import <AuthenticationServices/AuthenticationServices.h>
 #import <CommonCrypto/CommonDigest.h>
 #import <mach-o/dyld.h>
 extern char *apron_event(const char *);
@@ -17,14 +18,21 @@ static inline NSDictionary *decode(NSData *d) {
 }
 @interface ApronWindow : NSWindow
 @end
-@interface Client : NSObject <NSApplicationDelegate,NSTableViewDataSource,NSTableViewDelegate,NSSearchFieldDelegate,NSURLSessionTaskDelegate> {
+@class BrowserLogin;
+@interface Client : NSObject <NSApplicationDelegate,NSTableViewDataSource,NSTableViewDelegate,NSSearchFieldDelegate,NSURLSessionTaskDelegate,ASWebAuthenticationPresentationContextProviding> {
     NSWindow *window;
+    NSButton *signIn, *restoreGuest;
+    ASWebAuthenticationSession *browser;
+    BrowserLogin *login;
+    NSDictionary *redemption;
+    NSString *guestScope;
+    BOOL signingIn, browserAccount, externalAvailable, readOnly;
     NSButton *privacy,*keyboard,*undoResolve,*focusFilter,*draftSuggestion;
     NSDictionary *workflow,*returnPoint;
     NSButton *jump;
     NSString *highlight;
     NSSearchField *search;
-    NSTextField *brand,*profileName,*section,*heading,*emptyTitle,*emptyHint;
+    NSTextField *brand,*profileName,*section,*alternate,*heading,*emptyTitle,*emptyHint;
     NSImageView *emptyIcon;
     NSString *lastResolved,*linkedRoom;
     NSMutableDictionary *checkpoints, *recovering, *buffered;
@@ -61,6 +69,9 @@ static inline NSDictionary *decode(NSData *d) {
 - (void)disconnect;
 - (void)openSocket;
 - (void)closeSocket;
+- (void)signIn:(id)sender;
+- (void)restoreGuest:(id)sender;
+- (BOOL)presentLogin:(NSURL *)url completion:(ASWebAuthenticationSessionCompletionHandler)completion;
 - (void)toggle:(id)sender;
 - (void)consume:(NSDictionary *)frame;
 - (void)switchRoom:(id)sender;

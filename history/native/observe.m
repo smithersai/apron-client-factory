@@ -82,6 +82,8 @@ static NSString *testProfile;
 @end
 
 @interface Observation : Client
+@property(nonatomic,strong) NSURL *page;
+@property(nonatomic,copy) ASWebAuthenticationSessionCompletionHandler finish;
 @end
 
 @implementation Observation
@@ -399,6 +401,136 @@ static NSString *testProfile;
     [self forget:nil]; return YES;
 }
 
+// Replace the system browser, never the app's protocol or callback handling.
+- (BOOL)presentLogin:(NSURL *)url completion:(ASWebAuthenticationSessionCompletionHandler)completion {
+    self.page=url; self.finish=completion;
+    return YES;
+}
+- (NSDictionary *)accountBanner {
+    return @{@"method":@"server",@"params":@{@"apron":@11,@"auth":@[@"external",@"token",@"guest"],
+             @"capabilities":@[@"ext:permissions",@"rooms",@"reactions",@"edit"]}};
+}
+- (NSDictionary *)startAccount:(NSString *)page {
+    self.page=nil; self.finish=nil;
+    if (signIn.hidden || !signIn.enabled || NSIntersectsRect(connect.frame,signIn.frame) ||
+        (!connected && (NSIntersectsRect(address.frame,signIn.frame) || NSIntersectsRect(alternate.frame,signIn.frame)))) failure(__LINE__);
+    [signIn performClick:nil];
+    Peer *p=(Peer *)socket;
+    [self consume:[self accountBanner]];
+    NSArray *writes=drain(p);
+    NSDictionary *auth=first(writes,@"auth");
+    if (writes.count!=1 || ![auth[@"params"] isEqual:@{@"scheme":@"external"}]) failure(__LINE__);
+    [self consume:success(auth,@{@"external":@{@"url":page}})];
+    if (socket || drain(p).count) failure(__LINE__);
+    NSMutableDictionary *args=[NSMutableDictionary new];
+    if (self.page) {
+        NSURLComponents *u=[NSURLComponents componentsWithURL:self.page resolvingAgainstBaseURL:NO];
+        for (NSURLQueryItem *item in u.queryItems) args[item.name]=item.value;
+        if (![args[@"response_type"] isEqual:@"code"] || ![args[@"scope"] isEqual:@"basic"] ||
+            ![args[@"code_challenge_method"] isEqual:@"S256"] || [args[@"state"] length]!=43 ||
+            ![args[@"resource"] isEqual:@"https://accounts.invalid"] ||
+            ![args[@"redirect_uri"] isEqual:@"local.smithers.apron.relay:/signed-in"] ||
+            args[@"code_verifier"] || !self.finish) failure(__LINE__);
+    }
+    return args;
+}
+- (NSDictionary *)accountChecks {
+    Peer *guest=[self attach:@"accounts"];
+    [self consume:[self accountBanner]];
+    NSDictionary *restricted=@{@"user_id":@"guest_1",@"ext":@{@"permissions":@{@"write":@NO}}};
+    [self consume:success(first(drain(guest),@"auth"),@{@"you":restricted})];
+    NSDictionary *rooms=@{@"joined":@[@{@"room_id":@"general"}]};
+    [self consume:success(first(drain(guest),@"room_list"),rooms)];
+    [self consume:message(@"general",@"501",@"guest_1",@"hello")];
+    [self normalRoom]; [self selectFirst];
+    [window makeFirstResponder:composer]; [self type:@"guest note"]; [self key:@"\r"];
+    [self send:nil]; [self react:nil];
+    NSUInteger guestWrites=drain(guest).count, rejectedPages=0, rejectedCallbacks=0;
+    if (send.enabled || membership.enabled || reply.enabled || react.enabled || edit.enabled || remove.enabled ||
+        ![composer.stringValue isEqual:@"guest note"] || guestWrites || !signIn.enabled ||
+        NSIntersectsRect(sidebar.frame,signIn.frame)) failure(__LINE__);
+    NSString *guestKey=scope, *draftKey=activeDraft;
+    NSString *page=@"https://accounts.invalid/oauth/authorize?scope=basic";
+    for (NSString *bad in @[@"https://elsewhere.invalid/authorize",@"http://accounts.invalid/",
+            @"https://accounts.invalid/?state=bad",@"https://accounts.invalid:9443/"]) {
+        if ([self startAccount:bad].count || self.page || connected) failure(__LINE__);
+        rejectedPages++;
+    }
+    NSDictionary *args=[self startAccount:page];
+    ASWebAuthenticationSessionCompletionHandler stale=self.finish;
+    NSString *prefix=[args[@"redirect_uri"] stringByAppendingString:@"?code=fake&state="];
+    NSString *old=[prefix stringByAppendingString:args[@"state"]];
+    [self disconnect];
+    for (NSString *bad in @[@"mismatch",@"denied",@"duplicate",@"issuer",@"path",@"canceled"]) {
+        NSDictionary *next=[self startAccount:page];
+        if ([next[@"state"] isEqual:args[@"state"]]) failure(__LINE__);
+        stale([NSURL URLWithString:old],nil);
+        if (socket || !signingIn) failure(__LINE__);
+        NSString *response=[prefix stringByAppendingString:next[@"state"]];
+        if ([bad isEqual:@"mismatch"]) response=old;
+        if ([bad isEqual:@"denied"]) response=[response stringByAppendingString:@"&error=access_denied"];
+        if ([bad isEqual:@"duplicate"]) response=[response stringByAppendingString:@"&code=second"];
+        if ([bad isEqual:@"issuer"]) response=[response stringByAppendingString:@"&iss=https://other.invalid"];
+        if ([bad isEqual:@"path"]) response=[response stringByReplacingOccurrencesOfString:@"signed-in" withString:@"wrong"];
+        if ([bad isEqual:@"canceled"]) self.finish(nil,[NSError errorWithDomain:@"AuthenticationServicesBrowserTest"
+                                                        code:ASWebAuthenticationSessionErrorCodeCanceledLogin userInfo:nil]);
+        else self.finish([NSURL URLWithString:response],nil);
+        if (socket || connected || signingIn || credential || redemption) failure(__LINE__);
+        rejectedCallbacks++;
+    }
+    args=[self startAccount:page];
+    NSURL *callback=[NSURL URLWithString:[NSString stringWithFormat:@"%@%@&iss=https://accounts.invalid",prefix,args[@"state"]]];
+    self.finish(callback,nil);
+    Peer *account=(Peer *)socket;
+    self.finish(callback,nil);
+    if (!account || socket!=(id)account || account.writes.count) failure(__LINE__);
+    [self consume:[self accountBanner]];
+    NSArray *writes=drain(account);
+    NSDictionary *finish=first(writes,@"auth"), *params=finish[@"params"];
+    NSString *verifier=str(params[@"code_verifier"]);
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(verifier.UTF8String,(CC_LONG)verifier.length,digest);
+    NSString *encoded=[[NSData dataWithBytes:digest length:sizeof digest] base64EncodedStringWithOptions:0];
+    encoded=[encoded stringByReplacingOccurrencesOfString:@"+" withString:@"-"];
+    encoded=[encoded stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    if (writes.count!=1 || verifier.length!=43 || ![encoded hasPrefix:args[@"code_challenge"]] ||
+        [args[@"code_challenge"] length]!=43 || ![params[@"scheme"] isEqual:@"external"] ||
+        ![params[@"client_id"] isEqual:args[@"client_id"]] || ![params[@"redirect_uri"] isEqual:args[@"redirect_uri"]] ||
+        ![params[@"code"] isEqual:@"fake"] || params[@"name"]) failure(__LINE__);
+    NSDictionary *you=@{@"user_id":@"existing"};
+    [self consume:success(finish,@{@"you":you,@"token":@"test-session-only"})];
+    [self consume:success(first(drain(account),@"room_list"),rooms)];
+    if (!authorized || !send.enabled || [scope isEqual:guestKey] || ![username isEqual:@"@existing"] ||
+        composer.stringValue.length || restoreGuest.hidden || redemption || !signIn.hidden) failure(__LINE__);
+    [restoreGuest performClick:nil];
+    if (![composer.stringValue isEqual:@"guest note"] || drain(account).count || !restoreGuest.hidden) failure(__LINE__);
+    [self type:@"account draft"];
+    [self consume:@{@"method":@"user",@"params":@{@"you":@{@"user_id":@"existing",@"ext":restricted[@"ext"]}}}];
+    if (send.enabled || !readOnly) failure(__LINE__);
+    [self consume:@{@"method":@"user",@"params":@{@"you":you}}];
+    if (!send.enabled || readOnly) failure(__LINE__);
+    [self closeSocket]; [self openSocket]; Peer *again=(Peer *)socket;
+    [self consume:[self accountBanner]];
+    NSDictionary *resume=first(drain(again),@"auth");
+    if (![resume[@"params"] isEqual:@{@"scheme":@"token",@"token":@"test-session-only"}]) failure(__LINE__);
+    [self consume:success(resume,@{@"you":you})];
+    [self consume:success(first(drain(again),@"room_list"),rooms)];
+    if (drain(again).count || ![composer.stringValue isEqual:@"account draft"]) failure(__LINE__);
+    [self send:nil];
+    NSDictionary *post=first(drain(again),@"message");
+    if (![post[@"params"][@"body"][@"text"] isEqual:@"account draft"]) failure(__LINE__);
+    [self consume:@{@"id":post[@"id"],@"error":@{@"name":@"denied",@"message":@"Room is read only"}}];
+    if (![composer.stringValue isEqual:@"account draft"] || ![status.stringValue containsString:@"Draft kept"]) failure(__LINE__);
+    NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+    if (![[prefs objectForKey:guestKey][@"drafts"][draftKey] isEqual:@"guest note"] ||
+        ![[prefs objectForKey:scope][@"drafts"][draftKey] isEqual:@"account draft"] ||
+        [prefs.dictionaryRepresentation.description containsString:@"test-session-only"]) failure(__LINE__);
+    [self forget:nil]; [prefs removeObjectForKey:guestKey];
+    if (credential || redemption || browserAccount || login) failure(__LINE__);
+    return @{@"guestWrites":@(guestWrites),@"rejectedPages":@(rejectedPages),@"rejectedCallbacks":@(rejectedCallbacks),@"pkce":@YES,
+             @"draftTransfer":@"explicit",@"reconnect":@"token",@"deniedDraft":@"kept"};
+}
+
 - (void)verifySpacing {
     NSArray *lines=@[@[connect,forget],@[reply,edit,remove,react,undoResolve,resolve],@[composer,send]];
     for (NSArray *line in lines) {
@@ -570,6 +702,7 @@ int main(int argc, const char **argv) {
         NSMutableDictionary *obs=[NSMutableDictionary new];
 #ifdef APRON_FACTORY_OBSERVE
         obs[@"presentation"]=[client presentation];
+        if (!restart) obs[@"account"]=[client accountChecks];
 #endif
         if(!restart) { obs[@"customSession"]=@([client customSession]); [client interactions]; [obs addEntriesFromDictionary:[client session]]; obs[@"recovery"]=[client recover]; }
         obs[@"draft"]=[client draft:restart];

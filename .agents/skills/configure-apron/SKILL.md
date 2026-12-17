@@ -40,3 +40,7 @@ node factory/generate.mjs --product .vibe/reader.json --build --preview
 If all steps show `reuse`, continue offline. Otherwise explain which action needs authoring, which inputs are pending and what would be sent to the configured provider. Keep the requested choices intact. Offer a nearby pinned variant only as an option.
 
 Keep tests local and the protocol and privacy gates intact. Show the app, verification report, and one compact and one full screenshot. Describe the shared AppKit code separately from the generated Swift or Rust core. For another path, pass the saved file as `--product` and write to a new `--out`.
+
+## Account handoff
+
+Explain **Sign in with browser** for existing accounts. A name in the guest field cannot authenticate the user. Leave passkeys, credentials and sending to the user. Verify the offline `account` result in the build report. See [account support](references/runbook.md#account-support) for the supported server flow and guest draft recovery.

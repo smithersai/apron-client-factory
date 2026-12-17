@@ -41,6 +41,7 @@ node factory/generate.mjs \
 
 - Offline wire and projection checks (`history/native/verify.mjs`)
 - Offscreen AppKit first launch and restart with outbound IP denied (`history/native/observe.m`), including `presentation.first` and `presentation.restart` observations (`accentRGB` in thousandths, `messageSize` in points, `privateOnLaunch`, `slashSearch`)
+- Account checks (`account`) with a simulated browser and test peer. Require zero writes as a read-only guest, rejected unsafe pages and callbacks, S256 verification, explicit guest draft recovery, token reconnect and draft retention on denial
 - Apron Desktop v11 suite (`history/apron/eval.mjs`)
 - Keyboard triage suite, workflow focus filter and editable draft checks
 - Inbox policy ordering check (`chronological` vs `mentions`)

@@ -20,4 +20,6 @@ Swift and Rust with chronological inboxes and Swift with mentions first replay o
 
 Smithers generates the client core. The [shared native library](clients/support/) provides AppKit, networking and persistence. Builds are ad hoc signed for local testing on Apple Silicon.
 
+**Already have an Apron account?** Enter `server.apron.chat`, choose **Sign in with browser**, and use your existing sign-in method. Check the account in the sidebar. If you wrote a message as a guest, open the same room and choose **Restore guest draft** to review it. Signing in never sends a message. Disconnecting clears the session token.
+
 [Generation runs, failures and verification](NOTICE.md#how-to-inspect-the-run)

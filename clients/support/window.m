@@ -34,6 +34,72 @@ static NSURL *endpoint(NSString *s) {
     return u.URL;
 }
 
+// Apron §4.12. A browser round trip is bound to one server, one attempt and
+// one verifier. Relay supports same-origin HTTPS authorization on WSS servers.
+static NSString *const clientID=@"local.smithers.apron.relay";
+static NSString *const redirectURI=@"local.smithers.apron.relay:/signed-in";
+static NSString *base64URL(NSData *bytes) {
+    NSString *s=[bytes base64EncodedStringWithOptions:0];
+    s=[s stringByReplacingOccurrencesOfString:@"+" withString:@"-"];
+    s=[s stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+    return [s stringByReplacingOccurrencesOfString:@"=" withString:@""];
+}
+static NSString *nonce(void) {
+    NSMutableData *data=[NSMutableData dataWithLength:32];
+    if (SecRandomCopyBytes(kSecRandomDefault,data.length,data.mutableBytes)!=errSecSuccess) return nil;
+    return base64URL(data);
+}
+@interface BrowserLogin : NSObject
+@property(nonatomic,readonly) NSURL *url;
+- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external;
+- (NSDictionary *)redeem:(NSURL *)callback;
+@end
+@implementation BrowserLogin {
+    NSString *_origin, *_state, *_verifier;
+}
+- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external {
+    if (!(self=[super init]) || ![server.scheme isEqual:@"wss"]) return nil;
+    NSURLComponents *origin=[NSURLComponents componentsWithURL:server resolvingAgainstBaseURL:NO];
+    origin.scheme=@"https"; origin.path=@"";
+    if (origin.port.integerValue==443) origin.port=nil;
+    _origin=origin.string;
+    NSURLComponents *page=[NSURLComponents componentsWithString:str(external[@"url"])];
+    if (![page.scheme isEqual:@"https"] || page.user || page.password || page.fragment ||
+        ![page.host.lowercaseString isEqual:origin.host.lowercaseString] ||
+        (page.port ?: @443).integerValue!=(origin.port ?: @443).integerValue ||
+        (external[@"issuer"] && ![external[@"issuer"] isEqual:_origin])) return nil;
+    _state=nonce(); _verifier=nonce();
+    if (!_state || !_verifier) return nil;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(_verifier.UTF8String,(CC_LONG)_verifier.length,digest);
+    NSString *challenge=base64URL([NSData dataWithBytes:digest length:sizeof digest]);
+    NSDictionary *args=@{@"response_type":@"code",@"client_id":clientID,@"redirect_uri":redirectURI,
+                         @"resource":_origin,@"state":_state,@"code_challenge":challenge,@"code_challenge_method":@"S256"};
+    NSMutableArray *query=[NSMutableArray arrayWithArray:page.queryItems ?: @[]];
+    for (NSURLQueryItem *item in query) if (args[item.name]) return nil;
+    for (NSString *key in args) [query addObject:[NSURLQueryItem queryItemWithName:key value:args[key]]];
+    page.queryItems=query;
+    _url=page.URL;
+    return _url ? self : nil;
+}
+- (NSDictionary *)redeem:(NSURL *)callback {
+    NSString *verifier=_verifier; _verifier=nil;
+    if (!callback || !verifier) return nil;
+    NSURLComponents *u=[NSURLComponents componentsWithURL:callback resolvingAgainstBaseURL:NO];
+    NSArray *query=u.queryItems; u.query=nil;
+    if (![u.string isEqual:redirectURI]) return nil;
+    NSMutableDictionary *args=[NSMutableDictionary new];
+    for (NSURLQueryItem *item in query) {
+        if (args[item.name] || !item.value) return nil;
+        args[item.name]=item.value;
+    }
+    if (args[@"error"] || ![args[@"state"] isEqual:_state] || !str(args[@"code"]).length ||
+        (args[@"iss"] && ![args[@"iss"] isEqual:_origin])) return nil;
+    return @{@"scheme":@"external",@"code":args[@"code"],@"client_id":clientID,
+             @"redirect_uri":redirectURI,@"code_verifier":verifier};
+}
+@end
+
 // Cursor arithmetic mirrors Apron v11 section 4.3.2 (inclusive decimal bounds).
 static NSString *successor(NSString *identifier) {
     if (!identifier.length || [identifier rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location!=NSNotFound) return nil;
@@ -251,13 +317,20 @@ static NSString *fold(NSString *value) {
     undoResolve=[self button:@"Undo  U" action:@selector(undoResolve:)];
     undoResolve.toolTip=@"Restore the last locally resolved item";
     [window center];
-    address=[self field:@"Server URL" editable:YES]; handle=[self field:@"Display name" editable:YES];
+    address=[self field:@"Server URL" editable:YES]; handle=[self field:@"Guest display name" editable:YES];
     token=[NSSecureTextField new]; token.placeholderString=@"Token (optional)";
     [token setAccessibilityLabel:@"Session token"]; [window.contentView addSubview:token];
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
     address.stringValue = [prefs stringForKey:@"server"] ?: @""; address.placeholderString=@"Server or Apron link";
     handle.stringValue = [prefs stringForKey:@"name"] ?: (rust ? @"River" : @"Ada");
-    connect=[self button:@"Connect" action:@selector(toggle:)];
+    signIn=[self button:@"Sign in with browser" action:@selector(signIn:)];
+    signIn.toolTip=@"Use an existing account on this server. No invite or guest name needed.";
+    restoreGuest=[self button:@"Restore guest draft" action:@selector(restoreGuest:)];
+    restoreGuest.toolTip=@"Copy this room’s local guest draft here for review. Nothing is sent.";
+    alternate=[self field:@"Other ways to connect" editable:NO];
+    alternate.stringValue=@"GUEST OR TOKEN ACCESS";
+    alternate.font=section.font; alternate.textColor=section.textColor;
+    connect=[self button:@"Guest" action:@selector(toggle:)];
     forget=[self button:@"Forget" action:@selector(forget:)];
     status=[self field:@"Connection status" editable:NO];
     status.stringValue=@"Offline";
@@ -305,7 +378,7 @@ static NSString *fold(NSString *value) {
     remove=[self button:@"Delete" action:@selector(remove:)];
     react=[self button:@"👍" action:@selector(react:)];
     resolve=[self button:@"Resolve  D" action:@selector(resolve:)]; resolve.hidden=!rust;
-    for(NSView *v in @[address,handle,token,connect,forget,privacy,picker]) v.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    for(NSView *v in @[address,handle,token,signIn,connect,forget,privacy,picker]) v.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     for(NSTextField *v in @[address,handle,token,composer]) { v.bezelStyle=NSTextFieldRoundedBezel; [(NSTextFieldCell *)v.cell setUsesSingleLineMode:v!=composer]; }
     NSMenu *reactions=[NSMenu new];
     for (NSString *emoji in @[@"👍",@"❤️",@"🎉",@"😂",@"👀",@"☕️"]) {
@@ -316,7 +389,7 @@ static NSString *fold(NSString *value) {
     [react setAccessibilityLabel:@"React with thumbs up. Secondary click for more reactions"]; resolve.toolTip=@"Dismiss only in your inbox";
     address.delegate=self; handle.delegate=self; token.delegate=self;
     address.toolTip=@"Paste a server hostname, secure WebSocket address or Apron room link.";
-    [address setNextKeyView:handle]; [handle setNextKeyView:token]; [token setNextKeyView:connect];
+    [address setNextKeyView:signIn]; [signIn setNextKeyView:handle]; [handle setNextKeyView:token]; [token setNextKeyView:connect];
     [connect setNextKeyView:picker]; [picker setNextKeyView:table]; [table setNextKeyView:composer];
     [composer setNextKeyView:send];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(layout:) name:NSWindowDidResizeNotification object:window];
@@ -328,13 +401,15 @@ static NSString *fold(NSString *value) {
     brand.frame=NSMakeRect(20,h-52,181,33);
     profileName.frame=NSMakeRect(20,h-79,186,23);
     section.frame=NSMakeRect(20,h-118,184,23);
-    address.frame=NSMakeRect(17,h-159,190,27); handle.frame=NSMakeRect(17,h-203,190,27);
-    token.frame=NSMakeRect(17,h-247,190,27);
+    address.frame=NSMakeRect(17,h-159,190,27); alternate.frame=NSMakeRect(20,h-250,185,23);
+    handle.frame=NSMakeRect(17,h-287,190,27);
+    token.frame=NSMakeRect(17,h-327,190,27);
     privacy.frame=NSMakeRect(18,61,184,23);
     status.frame=NSMakeRect(19,89,190,25);
     picker.frame=NSMakeRect(16,h-153,192,30);
-    sidebar.frame=NSMakeRect(12,137,200,h-304);
-    roomButtons.frame=NSMakeRect(0,0,200,h-304);
+    CGFloat extra=externalAvailable?38:0;
+    sidebar.frame=NSMakeRect(12,137+extra,200,h-304-extra);
+    roomButtons.frame=NSMakeRect(0,0,200,h-304-extra);
     heading.frame=NSMakeRect(x,h-51,main-235,34);
     people.frame=NSMakeRect(x+1,h-74,main-106,21);
     membership.frame=NSMakeRect(w-110,h-78,88,27);
@@ -408,6 +483,8 @@ static NSString *fold(NSString *value) {
 - (void)clear {
     returnPoint=nil; focusFilter.state=NSControlStateValueOff; search.stringValue=@""; lastResolved=nil; linkedRoom=nil;
     state=core(@{@"reset":@YES}); inbox=apron_triage(); room=@"general"; identity=@""; mode=@""; target=@"";
+    readOnly=externalAvailable=browserAccount=signingIn=NO;
+    guestScope=nil; redemption=nil; login=nil;
     activeDraft=nil; scope=nil; caps=@[]; available=@[]; rows=@[];
     knownRooms=[NSMutableOrderedSet orderedSet]; roomTitles=[NSMutableDictionary new];
     checkpoints=[NSMutableDictionary new]; recovering=[NSMutableDictionary new]; buffered=[NSMutableDictionary new]; awaitingRooms=NO;
@@ -417,7 +494,7 @@ static NSString *fold(NSString *value) {
 - (BOOL)masked { return privacy.state==NSControlStateValueOn; }
 - (void)mask:(id)sender { returnPoint=nil; search.stringValue=@""; [self draw]; if (authorized) [self connectedStatus]; }
 - (void)connectedStatus {
-    [self refresh:@"●   Connected"];
+    [self refresh:readOnly?@"●   Read only":credential.length?@"●   Signed in":@"●   Guest"];
 }
 - (NSDictionary *)selected {
     NSInteger i=table.selectedRow;
@@ -499,12 +576,17 @@ static NSString *fold(NSString *value) {
     heading.stringValue=connected?title:(apron_triage()?@"Apron inbox":@"Apron chat");
     profileName.stringValue=!connected?@"Native client for Apron":private?@"Private session":
         [NSString stringWithFormat:@"%@   ·   %@",username,endpoint(endpointString).host ?: @"Local"];
+    profileName.toolTip=private?nil:profileName.stringValue;
     section.stringValue=connected?(apron_triage()?@"VIEWS":@"ROOMS"):@"JOIN A SERVER";
-    address.hidden=token.hidden=handle.hidden=connected;
-    CGFloat y=connected?15:window.contentView.bounds.size.height-301;
+    address.hidden=token.hidden=handle.hidden=alternate.hidden=connected;
+    CGFloat y=connected?15:window.contentView.bounds.size.height-374;
     connect.frame=NSMakeRect(16,y,108,34);
     forget.frame=NSMakeRect(NSMaxX(connect.frame)+10,y,74,34);
-    connect.bezelColor=connected?nil:ink();
+    signIn.hidden=connected && (!authorized || !externalAvailable || credential.length);
+    signIn.enabled=!signIn.hidden && !token.stringValue.length && !pending[@"sending"];
+    signIn.frame=NSMakeRect(16,connected?127:y+169,192,34);
+    signIn.bezelColor=ink();
+    connect.bezelColor=nil;
     picker.hidden=sidebar.hidden=!connected;
     privacy.hidden=!connected;
     membership.hidden=!authorized || inbox || ![caps containsObject:@"rooms"];
@@ -542,9 +624,16 @@ static NSString *fold(NSString *value) {
     edit.hidden=remove.hidden=edit.hidden || ![caps containsObject:@"edit"];
     react.hidden=react.hidden || private || ![caps containsObject:@"reactions"];
     resolve.hidden=resolve.hidden || !connected || !rows.count;
-    composer.placeholderString=private?@"Private preview · sending paused":!authorized?@"Connect to start writing":outside?@"Join this room to post":inbox&&!mode.length?@"Select a message and press R to reply":
+    if (authorized && readOnly && !private)
+        context.stringValue=signIn.hidden?@"Read only · Posting disabled":@"Read only · Sign in to post";
+    restoreGuest.hidden=!(authorized && browserAccount && !private && !inbox && !mode.length && !outside &&
+        !searching && !composer.stringValue.length && [self guestDraft].length);
+    restoreGuest.frame=NSMakeRect(244,85,MIN(170,NSWidth(context.frame)),30);
+    context.hidden=!restoreGuest.hidden;
+    composer.placeholderString=private?@"Private preview · sending paused":!authorized?@"Connect to start writing":readOnly?@"Read only · Drafts stay on this Mac":outside?@"Join this room to post":inbox&&!mode.length?@"Select a message and press R to reply":
         [NSString stringWithFormat:@"%@ %@…",mode.length?mode:@"Message",title];
-    if ([status.stringValue containsString:@"failed"] && !private) context.stringValue=status.stringValue;
+    if (([status.stringValue containsString:@"failed"] || [status.stringValue hasPrefix:@"Post denied"]) && !private)
+        context.stringValue=status.stringValue;
     if (mode.length && !private) {
         for (NSDictionary *message in rows) if ([message[@"room_id"] isEqual:room] && [str(message[@"message_id"]) isEqual:target]) {
             context.stringValue=[NSString stringWithFormat:@"%@   ·   %@   ·   Esc to cancel",mode,str(dict(message[@"body"])[@"text"])];
@@ -562,9 +651,8 @@ static NSString *fold(NSString *value) {
         emptyTitle.stringValue=searching||focused?@"No matches":waiting?@"Catching up…":!connected?
             (apron_triage()?@"Welcome to Relay":@"Welcome to Harbor"):outside?@"Room available":inbox?@"All caught up":@"No messages yet";
         emptyHint.stringValue=focused&&!searching?@"Turn off the filter to see every message.":searching?@"Try another name or phrase, or press Esc to clear the search.":waiting?
-            @"Waiting for the server. Your drafts are safe.":!connected?
-            (apron_triage()?@"Connect to see unread conversations across rooms.\nReply, resolve and move on without leaving the keyboard.":
-            @"Add a server and your display name to start chatting.\nLeave the token blank to join as a guest."):
+            (signingIn?@"Complete sign-in in your browser. Your drafts are safe.":@"Waiting for the server. Your drafts are safe."):!connected?
+            @"Enter your server and sign in with your existing account.\nGuest access may be read only.":
             outside?@"Select Join to read and send messages.":inbox?@"New messages from your rooms will appear here.":@"Start the conversation below.";
     }
     if (!connected && status.stringValue.length>24) context.stringValue=status.stringValue;
@@ -584,11 +672,11 @@ static NSString *fold(NSString *value) {
     NSDictionary *m=[self selected]; BOOL selected=m.count>0;
     BOOL own=selected && [str(dict(m[@"from"])[@"user_id"]) isEqual:identity];
     BOOL pendingSend=[str(dict(pending[str(pending[@"sending"])])[@"text"]) isEqual:composer.stringValue] && pending[@"sending"];
-    BOOL ready=authorized && !pendingSend && NSDate.date.timeIntervalSince1970 >= blockedUntil;
+    BOOL ready=authorized && !readOnly && !pendingSend && NSDate.date.timeIntervalSince1970 >= blockedUntil;
     BOOL outside=[available containsObject:room] && !inbox;
-    connect.title=connected?@"Disconnect":@"Connect";
+    connect.title=connected?(signingIn?@"Cancel":@"Disconnect"):token.stringValue.length?@"Use token":@"Guest";
     handle.enabled=address.enabled=token.enabled=!connected;
-    membership.enabled=authorized && ![self masked] && [caps containsObject:@"rooms"] && !inbox;
+    membership.enabled=authorized && !readOnly && ![self masked] && [caps containsObject:@"rooms"] && !inbox;
     membership.title=outside?@"Join":@"Leave";
     reply.enabled=ready && selected && ![self masked]; resolve.enabled=selected&&inbox && ![self masked];
     edit.enabled=remove.enabled=ready && ![self masked] && own && [caps containsObject:@"edit"];
@@ -690,6 +778,83 @@ static NSString *fold(NSString *value) {
     else if (grew && !inbox && !selected.length) [table scrollRowToVisible:rows.count-1];
     rendering=NO; [self controls];
 }
+- (NSString *)guestDraft {
+    if (!guestScope || !activeDraft) return @"";
+    return str(dict(dict([NSUserDefaults.standardUserDefaults objectForKey:guestScope])[@"drafts"])[activeDraft]);
+}
+- (void)restoreGuest:(id)sender {
+    if (restoreGuest.hidden || !browserAccount || composer.stringValue.length) return;
+    composer.stringValue=[self guestDraft];
+    [self remember]; [self controls]; [window makeFirstResponder:composer];
+}
+- (void)loadDrafts {
+    NSDictionary *saved=dict([NSUserDefaults.standardUserDefaults objectForKey:scope]);
+    drafts=[dict(saved[@"drafts"]) mutableCopy]; resolved=[array(saved[@"resolved"]) mutableCopy];
+    [self restore];
+}
+- (void)updateAccount:(NSDictionary *)you {
+    id write=dict(dict(you[@"ext"])[@"permissions"])[@"write"];
+    // ext:permissions defaults to true when absent. Malformed grants never enable writes.
+    readOnly=write && write!=(__bridge id)kCFBooleanTrue;
+    if (credential.length) {
+        NSString *name=str(you[@"name"]);
+        username=name.length && ![name isEqual:identity] ? [NSString stringWithFormat:@"%@ (@%@)",name,identity] :
+            [@"@" stringByAppendingString:identity];
+    }
+}
+- (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session {
+    return window;
+}
+- (BOOL)presentLogin:(NSURL *)url completion:(ASWebAuthenticationSessionCompletionHandler)completion {
+    // AuthenticationServices pulls in the system WebKit stack. Keep ordinary
+    // native launch, guest chats and token reconnects free of that dependency.
+    NSBundle *services=[NSBundle bundleWithPath:@"/System/Library/Frameworks/AuthenticationServices.framework"];
+    Class sessionClass=[services classNamed:@"ASWebAuthenticationSession"];
+    if (!sessionClass) return NO;
+    browser=[(ASWebAuthenticationSession *)[sessionClass alloc] initWithURL:url callbackURLScheme:clientID
+                                         completionHandler:^(NSURL *callback,NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(callback,error); });
+    }];
+    browser.presentationContextProvider=self;
+    return [browser start];
+}
+- (void)startLogin:(NSDictionary *)external {
+    // The code is redeemable on a new connection. Never send it on the guest
+    // connection, where Apron would treat this as linking an identity.
+    [self closeSocket];
+    login=[[BrowserLogin alloc] initWithServer:endpoint(endpointString) external:external];
+    if (!login) { [self disconnect]; [self refresh:@"Invalid sign-in page"]; return; }
+    [self refresh:@"Waiting for browser…"];
+    BrowserLogin *attempt=login;
+    __weak Client *weakSelf=self;
+    BOOL started=[self presentLogin:login.url completion:^(NSURL *callback,NSError *error) {
+        Client *client=weakSelf;
+        if (!client || client->login!=attempt) return;
+        client->login=nil; client->browser=nil;
+        client->redemption=error ? nil : [attempt redeem:callback];
+        if (!client->redemption) {
+            [client disconnect];
+            [client refresh:error.code==ASWebAuthenticationSessionErrorCodeCanceledLogin?@"Sign-in canceled":@"Sign-in failed · Try again"];
+            return;
+        }
+        [client openSocket];
+    }];
+    if (!started) { [self disconnect]; [self refresh:@"Could not open browser"]; }
+}
+- (void)signIn:(id)sender {
+    if (!signIn.enabled || signIn.hidden || token.stringValue.length) return;
+    NSDictionary *link=roomLink([address.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
+    NSURL *url=endpoint(link[@"server"] ?: address.stringValue);
+    if (![url.scheme isEqual:@"wss"]) { [self refresh:@"Enter a secure WSS server to sign in."]; return; }
+    NSString *destination=connected && !inbox ? room : link[@"room"];
+    [self disconnect];
+    address.stringValue=endpointString=url.absoluteString;
+    username=@"Signing in…"; signingIn=YES;
+    guestScope=[self profile];
+    [NSUserDefaults.standardUserDefaults setObject:endpointString forKey:@"server"];
+    linkedRoom=destination;
+    [self openSocket];
+}
 - (void)save {
     if (!scope) return;
     [NSUserDefaults.standardUserDefaults setObject:@{@"drafts":drafts,@"resolved":resolved} forKey:scope];
@@ -714,7 +879,10 @@ static NSString *fold(NSString *value) {
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)sel {
     if (control==address || control==handle || control==token) {
         if(sel!=@selector(insertNewline:)) return NO;
-        [self toggle:nil]; return YES;
+        if (control==address && signIn.enabled && ![endpoint(address.stringValue).scheme isEqual:@"ws"])
+            [self signIn:signIn];
+        else [self toggle:nil];
+        return YES;
     }
     if (control==search) {
         if (sel==@selector(cancelOperation:)) { search.stringValue=@""; [self draw]; [window makeFirstResponder:table]; return YES; }
@@ -850,6 +1018,7 @@ static NSString *fold(NSString *value) {
     status.stringValue=message; [self controls];
 }
 - (void)send:(id)sender {
+    if (readOnly) { [self remember]; [self refresh:@"Read only · Draft kept"]; return; }
     NSString *text=composer.stringValue;
     if (!send.enabled || ![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return;
     if ([text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>65536) { [self refresh:@"Message exceeds 64 KiB."]; return; }
@@ -864,6 +1033,7 @@ static NSString *fold(NSString *value) {
 }
 - (NSString *)request:(NSString *)method params:(NSDictionary *)params {
     if (!socket || (!authorized && ![method isEqual:@"auth"])) return nil;
+    if (readOnly && ![@[@"auth",@"room_list",@"history"] containsObject:method]) return nil;
     NSString *rid=NSUUID.UUID.UUIDString;
     if ([method isEqual:@"message"] && !params[@"deleted"]) {
         if ([params isEqual:retryPayload] && retryId && [lastRetry timeIntervalSinceNow]>-90) rid=retryId;
@@ -885,12 +1055,18 @@ static NSString *fold(NSString *value) {
         caps=array(params[@"capabilities"]);
         if (![params[@"apron"] isEqual:@11]) { [self disconnect]; [self refresh:@"Requires Apron v11"]; return; }
         if (!authorized && !waitingAuth) {
-            NSString *scheme=credential.length?@"token":@"guest";
+            NSString *scheme=signingIn?@"external":credential.length?@"token":@"guest";
+            externalAvailable=[array(params[@"auth"]) containsObject:@"external"] &&
+                [endpoint(endpointString).scheme isEqual:@"wss"] && !credential.length && !signingIn;
+            [self layout:nil];
             if (![array(params[@"auth"]) containsObject:scheme]) {
                 [self disconnect]; [self refresh:@"Requested sign-in method is unavailable."]; return;
             }
-            NSMutableDictionary *auth=[@{@"scheme":scheme,@"name":username} mutableCopy];
-            if (credential.length) auth[@"token"]=credential;
+            NSDictionary *auth;
+            if (signingIn) auth=redemption ?: @{@"scheme":scheme};
+            else if (browserAccount) auth=@{@"scheme":scheme,@"token":credential};
+            else if (credential.length) auth=@{@"scheme":scheme,@"token":credential,@"name":handle.stringValue};
+            else auth=@{@"scheme":scheme,@"name":username};
             waitingAuth=YES; [self request:@"auth" params:auth];
         }
         [self controls]; return;
@@ -901,21 +1077,41 @@ static NSString *fold(NSString *value) {
     if ([rid isEqual:pending[@"sending"]]) [pending removeObjectForKey:@"sending"];
     if (frame[@"error"]) {
         NSDictionary *error=dict(frame[@"error"]);
-        if ([op isEqual:@"auth"]) [self disconnect];
+        if ([op isEqual:@"auth"]) {
+            [self disconnect]; [self refresh:@"Sign-in failed · Try again"]; return;
+        }
         NSNumber *delay=dict(error[@"data"])[@"retry_after"];
         if ([delay isKindOfClass:NSNumber.class] && delay.doubleValue>0) {
             double wait=MIN(86400,delay.doubleValue);
             blockedUntil=NSDate.date.timeIntervalSince1970+wait;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(wait*NSEC_PER_SEC)),dispatch_get_main_queue(),^{[self controls];});
         }
-        if (sending) retryId=nil;
+        if (sending) {
+            retryId=nil;
+            if ([error[@"name"] isEqual:@"denied"]) {
+                [self refresh:@"Post denied · Draft kept"]; return;
+            }
+        }
         if ([op isEqual:@"history"]) { [recovering removeObjectForKey:str(record[@"room"])]; [buffered removeObjectForKey:str(record[@"room"])]; }
         [self refresh:[NSString stringWithFormat:@"%@ failed · %@%@",op,str(error[@"message"]),sending?@" · Draft kept":@""]];
         return;
     }
     if ([op isEqual:@"auth"]) {
-        identity=str(dict(result[@"you"])[@"user_id"]);
-        if (!identity.length) { [self disconnect]; [self refresh:@"Authentication failed."]; return; }
+        if (signingIn && !redemption) { [self startLogin:dict(result[@"external"])]; return; }
+        NSDictionary *you=dict(result[@"you"]);
+        NSString *uid=str(you[@"user_id"]);
+        if (!uid.length || (signingIn && !str(result[@"token"]).length) ||
+            (credential.length && identity.length && ![identity isEqual:uid])) {
+            [self disconnect]; [self refresh:@"Authentication failed."]; return;
+        }
+        identity=uid;
+        if (signingIn) {
+            signingIn=NO; redemption=nil; browserAccount=YES; credential=result[@"token"];
+            scope=hashKey([NSString stringWithFormat:@"account\n%@\n%@",endpointString,identity]);
+            [self loadDrafts];
+            if (!linkedRoom && ([self guestDraft].length || composer.stringValue.length)) inbox=NO;
+        }
+        [self updateAccount:you];
         authorized=YES; waitingAuth=NO; attempts=0;
         state=core(@{@"user":identity,@"resolved":resolved});
         [self connectedStatus];
@@ -925,6 +1121,9 @@ static NSString *fold(NSString *value) {
         [window makeFirstResponder:inbox?table:composer];
     }
     if (!authorized) return;
+    if ([method isEqual:@"user"] && [dict(params[@"you"])[@"user_id"] isEqual:identity]) {
+        [self updateAccount:params[@"you"]]; [self connectedStatus];
+    }
     if ([op isEqual:@"room_list"] && awaitingRooms) {
         awaitingRooms=NO;
         for (id value in array(result[@"joined"])) {
@@ -1062,6 +1261,7 @@ static NSString *fold(NSString *value) {
     [session invalidateAndCancel]; session=nil;
 }
 - (void)retry {
+    if (signingIn) { [self disconnect]; [self refresh:@"Sign-in interrupted · Try again"]; return; }
     [self closeSocket];
     if (!connected) return;
     NSInteger seq=generation;
@@ -1073,6 +1273,7 @@ static NSString *fold(NSString *value) {
 }
 - (void)disconnect {
     [self remember]; [self closeSocket]; connected=NO; // Preserve preview privacy across reconnects.
+    login=nil; [browser cancel]; browser=nil;
     credential=nil; token.stringValue=@""; [self clear]; [self draw]; [self refresh:@"Disconnected"];
 }
 - (void)forget:(id)sender {
@@ -1100,9 +1301,7 @@ static NSString *fold(NSString *value) {
     [self clear]; linkedRoom=link[@"room"]; endpointString=url.absoluteString; credential=token.stringValue; scope=[self profile];
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     [prefs setObject:endpointString forKey:@"server"]; [prefs setObject:username forKey:@"name"];
-    NSDictionary *saved=dict([prefs objectForKey:scope]);
-    drafts=[dict(saved[@"drafts"]) mutableCopy]; resolved=[array(saved[@"resolved"]) mutableCopy];
-    [self restore]; [self openSocket];
+    [self loadDrafts]; [self openSocket];
 }
 @end
 
