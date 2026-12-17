@@ -13,6 +13,17 @@ const root=resolve(".vibe/apron")
 mkdirSync(root,{recursive:true})
 const dir=mkdtempSync(join(root,"check-"))
 console.log(dir)
+// Exercise the real browser-return socket with only the shared native host.
+const callbackHome=mkdtempSync(join(dir,"callback-"))
+const driver=join(callbackHome,"browser-return")
+execFileSync("clang",["-Wall","-O2","-fobjc-arc","-DAPRON_CALLBACK_CHECK","history/native/observe.m",
+  "clients/support/window.m","-framework","AppKit","-framework","Security","-o",driver],{stdio:"inherit"})
+const callbackProfile=readFileSync("history/software-factory/offline.sb","utf8")+
+  "\n(allow network-inbound (local ip \"localhost:*\"))\n(allow network-outbound (remote ip \"localhost:*\"))"
+execFileSync("/usr/bin/sandbox-exec",["-D","WORK="+callbackHome,"-p",callbackProfile,driver,"callback","test"],{
+  env:{HOME:callbackHome,CFFIXED_USER_HOME:callbackHome,TMPDIR:callbackHome,PATH:"/usr/bin:/bin"},
+  cwd:callbackHome,stdio:"inherit",timeout:20000,
+})
 const seedDir=resolve("factory/records")
 const expectedSeedDigest=readFileSync("factory/records.sha256","utf8").trim()
 assert.match(expectedSeedDigest,/^[a-f0-9]{64}$/)

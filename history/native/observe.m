@@ -5,6 +5,14 @@
 #import <mach-o/loader.h>
 #import <libproc.h>
 #import <sys/socket.h>
+#ifdef APRON_CALLBACK_CHECK
+#import <netinet/in.h>
+#import <unistd.h>
+// Keep this loopback-only exercise separate from every network-denied generated-core test.
+char *apron_event(const char *s) { return strdup("{}"); }
+void apron_free(char *s) { free(s); }
+int apron_triage(void) { return 1; }
+#endif
 
 static void failure(int line) { fprintf(stderr,"Observation failed at line %d\n",line); abort(); }
 static NSMutableArray *fetches;
@@ -434,6 +442,70 @@ static NSString *testProfile;
     }
     return args;
 }
+- (void)launchSafari:(NSURL *)url completion:(void (^)(NSError *))completion {
+    self.page=url; completion(nil);
+}
+#ifdef APRON_CALLBACK_CHECK
+// No generated core or real browser participates in this host-only callback test.
+static int visit(NSURL *redirect, NSString *host, NSString *path) {
+    int fd=socket(AF_INET,SOCK_STREAM,0);
+    if (fd<0 || ![redirect.host isEqual:@"127.0.0.1"] || redirect.port.intValue<1024) failure(__LINE__);
+    struct sockaddr_in addr={.sin_len=sizeof(addr),.sin_family=AF_INET,.sin_port=htons(redirect.port.intValue),
+        .sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    if (connect(fd,(struct sockaddr *)&addr,sizeof(addr))) { close(fd); return 0; }
+    NSString *request=[NSString stringWithFormat:@"GET %@ HTTP/1.1\r\nHost: %@\r\n\r\n",path,host];
+    if (send(fd,request.UTF8String,request.length,0)!=request.length) failure(__LINE__);
+    char response[1024]={0};
+    ssize_t n=recv(fd,response,sizeof(response)-1,0);
+    close(fd);
+    int status=0;
+    if (n<0 || sscanf(response,"HTTP/1.1 %d",&status)!=1 || strstr(response,"fake-code")) failure(__LINE__);
+    return status;
+}
+- (void)callbackChecks {
+    [self disconnect]; address.stringValue=@"wss://accounts.invalid/";
+    NSString *page=@"https://accounts.invalid/oauth/authorize?scope=basic";
+    if (safari.hidden || !safari.enabled || NSIntersectsRect(safari.frame,signIn.frame) ||
+        NSIntersectsRect(safari.frame,alternate.frame)) failure(__LINE__);
+    [self startAccount:page]; // A browser session is pending, just as with a stalled default browser.
+    if (safari.hidden || !safari.enabled || NSIntersectsRect(safari.frame,sidebar.frame)) failure(__LINE__);
+    ASWebAuthenticationSessionCompletionHandler stale=self.finish;
+    [safari performClick:nil];
+    Peer *p=(Peer *)socket;
+    [self consume:[self accountBanner]];
+    NSDictionary *auth=first(drain(p),@"auth");
+    [self consume:success(auth,@{@"external":@{@"url":page}})];
+    stale(nil,nil);
+    if (!localReturn || !login || socket || !safari.hidden || !useSafari) failure(__LINE__);
+    NSMutableDictionary *query=[NSMutableDictionary new];
+    for (NSURLQueryItem *item in [NSURLComponents componentsWithURL:self.page resolvingAgainstBaseURL:NO].queryItems)
+        query[item.name]=item.value;
+    NSURL *redirect=[NSURL URLWithString:query[@"redirect_uri"]];
+    if (![redirect.scheme isEqual:@"http"] || ![redirect.path isEqual:@"/signed-in"] ||
+        ![query[@"code_challenge_method"] isEqual:@"S256"] || [query[@"state"] length]!=43) failure(__LINE__);
+    NSString *host=[NSString stringWithFormat:@"127.0.0.1:%@",redirect.port];
+    NSString *path=[NSString stringWithFormat:@"/signed-in?state=%@&code=fake-code&iss=https%%3A%%2F%%2Faccounts.invalid",query[@"state"]];
+    if (visit(redirect,@"elsewhere.invalid",path)!=400 ||
+        visit(redirect,host,@"/other")!=400 ||
+        visit(redirect,host,@"/signed-in?state=stale&code=wrong")!=400 ||
+        visit(redirect,host,[path stringByAppendingString:@"&state=duplicate"])!=400 ||
+        visit(redirect,host,path)!=200) failure(__LINE__);
+    NSDate *end=[NSDate dateWithTimeIntervalSinceNow:3];
+    while (!socket && end.timeIntervalSinceNow>0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.01]];
+    if (!socket || localReturn || !redemption || login) failure(__LINE__);
+    [self consume:[self accountBanner]];
+    NSDictionary *finish=first(drain((Peer *)socket),@"auth");
+    if (![finish[@"params"][@"code"] isEqual:@"fake-code"] ||
+        ![finish[@"params"][@"redirect_uri"] isEqual:redirect.absoluteString] ||
+        [finish[@"params"][@"code_verifier"] length]!=43) failure(__LINE__);
+    [self consume:success(finish,@{@"you":@{@"user_id":@"returning"},@"token":@"fake-session"})];
+    if (!authorized || !browserAccount || ![identity isEqual:@"returning"] || redemption) failure(__LINE__);
+    [self disconnect];
+    if (visit(redirect,host,path)!=0) failure(__LINE__);
+    puts("Safari fallback verified: four rejected callbacks, PKCE redemption and listener shutdown");
+}
+#endif
 - (NSDictionary *)accountChecks {
     Peer *guest=[self attach:@"accounts"];
     [self consume:[self accountBanner]];
@@ -698,6 +770,10 @@ int main(int argc, const char **argv) {
         Observation *client=[Observation new];
         NSApp.delegate=client;
         [client buildWindow];
+#ifdef APRON_CALLBACK_CHECK
+        [client callbackChecks];
+        return 0;
+#endif
         if(!strcmp(argv[2],"preview")) { NSString *prefix=testProfile; testProfile=@"demo"; [client preview:prefix]; return 0; }
         NSMutableDictionary *obs=[NSMutableDictionary new];
 #ifdef APRON_FACTORY_OBSERVE

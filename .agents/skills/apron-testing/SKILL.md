@@ -17,6 +17,8 @@ node --test history/factory.test.mjs factory/records.test.mjs factory/choices.te
 
 For the full local comparison, run `node factory/check.mjs`. This exercises Swift, Rust, Swift mentions first, a private Ember build and a Teal keyboard build. Check the printed directory for `check.json`. The two presentation edits must reuse the same seven step keys as their base, change the executable, and preserve inbox behavior. The Rust and Swift baseline projections must agree.
 
+The full comparison also tests the Safari fallback with a real loopback HTTP callback. This separate check links the shared host with a stub core and substitutes the browser and Apron peer. It covers switching away from a stalled browser, rejecting invalid callbacks, redeeming a test code and closing the listener. Generated cores retain their offline sandbox for the account suite. Report real Safari page visibility and live account sign-in separately from the automated checks.
+
 ## 2. Strict offline preflight (zero inference, zero build)
 
 Checks `factory/records` against `factory/records.sha256` and computes real step keys without writing a workspace. A missing key is marked `author`. A dependent with unknown inputs is `pending`. Omit `--plan` for a strict replay that stops on a miss.

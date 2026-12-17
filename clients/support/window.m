@@ -1,4 +1,8 @@
 #import "window.h"
+#import <netinet/in.h>
+#import <sys/socket.h>
+#import <fcntl.h>
+#import <unistd.h>
 static NSDictionary *core(NSDictionary *event) {
     NSString *input = [[NSString alloc] initWithData:json(event) encoding:NSUTF8StringEncoding];
     char *reply = apron_event(input.UTF8String);
@@ -49,15 +53,109 @@ static NSString *nonce(void) {
     if (SecRandomCopyBytes(kSecRandomDefault,data.length,data.mutableBytes)!=errSecSuccess) return nil;
     return base64URL(data);
 }
+// Safari's ordinary Open URL path bypasses a stalled default-browser auth
+// session. Each attempt owns a new loopback port, so another Relay build
+// registered on this Mac cannot receive the return URL (RFC 8252 §7.3).
+@interface LocalReturn : NSObject
+@property(nonatomic,readonly) NSString *redirect;
+- (void)listenForState:(NSString *)expected completion:(void (^)(NSURL *))completion;
+- (void)stop;
+@end
+
+static NSURL *readCallback(int fd, NSString *redirect, NSString *expected) {
+    char buffer[16384];
+    size_t used=0;
+    struct timeval timeout={.tv_sec=2};
+    setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+    double until=NSProcessInfo.processInfo.systemUptime+2;
+    while (used<sizeof(buffer) && NSProcessInfo.processInfo.systemUptime<until) {
+        ssize_t n=recv(fd,buffer+used,sizeof(buffer)-used,0);
+        if (n<=0) return nil;
+        used+=n;
+        if (!memmem(buffer,used,"\r\n\r\n",4)) continue;
+        NSString *request=[[NSString alloc] initWithBytes:buffer length:used encoding:NSASCIIStringEncoding];
+        NSArray *lines=[request componentsSeparatedByString:@"\r\n"];
+        NSArray *start=[lines.firstObject componentsSeparatedByString:@" "];
+        if (start.count!=3 || ![start[0] isEqual:@"GET"] || ![start[2] isEqual:@"HTTP/1.1"] ||
+            ![start[1] hasPrefix:@"/signed-in?"]) return nil;
+        NSString *host=nil;
+        for (NSString *line in lines) {
+            if (!line.length) break;
+            if (![line.lowercaseString hasPrefix:@"host:"]) continue;
+            if (host) return nil;
+            host=[[line substringFromIndex:5] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        }
+        if (![[NSString stringWithFormat:@"http://%@/signed-in",host] isEqual:redirect]) return nil;
+        NSURLComponents *u=[NSURLComponents componentsWithString:[@"http://" stringByAppendingFormat:@"%@%@",host,start[1]]];
+        if (!u.URL || u.fragment) return nil;
+        NSInteger states=0;
+        for (NSURLQueryItem *item in u.queryItems) if ([item.name isEqual:@"state"]) {
+            if (![item.value isEqual:expected]) return nil;
+            states++;
+        }
+        return states==1 ? u.URL : nil;
+    }
+    return nil;
+}
+
+@implementation LocalReturn {
+    dispatch_source_t _listener;
+}
+- (instancetype)init {
+    if (!(self=[super init])) return nil;
+    int fd=socket(AF_INET,SOCK_STREAM,0);
+    if (fd<0) return nil;
+    struct sockaddr_in addr={.sin_len=sizeof(addr),.sin_family=AF_INET,.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
+    socklen_t len=sizeof(addr);
+    if (bind(fd,(struct sockaddr *)&addr,len) || listen(fd,4) ||
+        getsockname(fd,(struct sockaddr *)&addr,&len) || fcntl(fd,F_SETFL,O_NONBLOCK)<0) {
+        close(fd); return nil;
+    }
+    _redirect=[NSString stringWithFormat:@"http://127.0.0.1:%u/signed-in",ntohs(addr.sin_port)];
+    _listener=dispatch_source_create(DISPATCH_SOURCE_TYPE_READ,fd,0,dispatch_queue_create("relay.login",DISPATCH_QUEUE_SERIAL));
+    dispatch_source_set_cancel_handler(_listener,^{ close(fd); });
+    return self;
+}
+- (void)listenForState:(NSString *)expected completion:(void (^)(NSURL *))completion {
+    NSString *redirect=_redirect;
+    int fd=(int)dispatch_source_get_handle(_listener);
+    dispatch_source_set_event_handler(_listener,^{
+        int peer=accept(fd,NULL,NULL);
+        if (peer<0) return;
+        int yes=1;
+        setsockopt(peer,SOL_SOCKET,SO_NOSIGPIPE,&yes,sizeof(yes));
+        fcntl(peer,F_SETFL,0);
+        NSURL *url=readCallback(peer,redirect,expected);
+        // No credentials, remote assets or query strings in the response.
+        const char *reply=url ?
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\nReturn to Relay to check your sign-in. You can close this tab." :
+            "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n";
+        send(peer,reply,strlen(reply),0);
+        close(peer);
+        if (url) dispatch_async(dispatch_get_main_queue(),^{ completion(url); });
+    });
+    dispatch_activate(_listener);
+}
+- (void)stop {
+    if (_listener) {
+        dispatch_source_cancel(_listener);
+        dispatch_activate(_listener); // Also release a listener canceled before activation.
+        _listener=nil;
+    }
+}
+- (void)dealloc { [self stop]; }
+@end
+
 @interface BrowserLogin : NSObject
 @property(nonatomic,readonly) NSURL *url;
-- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external;
+@property(nonatomic,readonly) NSString *state;
+- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external redirect:(NSString *)redirect;
 - (NSDictionary *)redeem:(NSURL *)callback;
 @end
 @implementation BrowserLogin {
-    NSString *_origin, *_state, *_verifier;
+    NSString *_origin, *_redirect, *_verifier;
 }
-- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external {
+- (instancetype)initWithServer:(NSURL *)server external:(NSDictionary *)external redirect:(NSString *)redirect {
     if (!(self=[super init]) || ![server.scheme isEqual:@"wss"]) return nil;
     NSURLComponents *origin=[NSURLComponents componentsWithURL:server resolvingAgainstBaseURL:NO];
     origin.scheme=@"https"; origin.path=@"";
@@ -68,12 +166,12 @@ static NSString *nonce(void) {
         ![page.host.lowercaseString isEqual:origin.host.lowercaseString] ||
         (page.port ?: @443).integerValue!=(origin.port ?: @443).integerValue ||
         (external[@"issuer"] && ![external[@"issuer"] isEqual:_origin])) return nil;
-    _state=nonce(); _verifier=nonce();
+    _redirect=redirect; _state=nonce(); _verifier=nonce();
     if (!_state || !_verifier) return nil;
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256(_verifier.UTF8String,(CC_LONG)_verifier.length,digest);
     NSString *challenge=base64URL([NSData dataWithBytes:digest length:sizeof digest]);
-    NSDictionary *args=@{@"response_type":@"code",@"client_id":clientID,@"redirect_uri":redirectURI,
+    NSDictionary *args=@{@"response_type":@"code",@"client_id":clientID,@"redirect_uri":_redirect,
                          @"resource":_origin,@"state":_state,@"code_challenge":challenge,@"code_challenge_method":@"S256"};
     NSMutableArray *query=[NSMutableArray arrayWithArray:page.queryItems ?: @[]];
     for (NSURLQueryItem *item in query) if (args[item.name]) return nil;
@@ -87,7 +185,7 @@ static NSString *nonce(void) {
     if (!callback || !verifier) return nil;
     NSURLComponents *u=[NSURLComponents componentsWithURL:callback resolvingAgainstBaseURL:NO];
     NSArray *query=u.queryItems; u.query=nil;
-    if (![u.string isEqual:redirectURI]) return nil;
+    if (![u.string isEqual:_redirect]) return nil;
     NSMutableDictionary *args=[NSMutableDictionary new];
     for (NSURLQueryItem *item in query) {
         if (args[item.name] || !item.value) return nil;
@@ -96,7 +194,7 @@ static NSString *nonce(void) {
     if (args[@"error"] || ![args[@"state"] isEqual:_state] || !str(args[@"code"]).length ||
         (args[@"iss"] && ![args[@"iss"] isEqual:_origin])) return nil;
     return @{@"scheme":@"external",@"code":args[@"code"],@"client_id":clientID,
-             @"redirect_uri":redirectURI,@"code_verifier":verifier};
+             @"redirect_uri":_redirect,@"code_verifier":verifier};
 }
 @end
 
@@ -324,6 +422,8 @@ static NSString *fold(NSString *value) {
     address.stringValue = [prefs stringForKey:@"server"] ?: @""; address.placeholderString=@"Server or Apron link";
     handle.stringValue = [prefs stringForKey:@"name"] ?: (rust ? @"River" : @"Ada");
     signIn=[self button:@"Sign in with browser" action:@selector(signIn:)];
+    safari=[self button:@"Sign in with Safari" action:@selector(signIn:)];
+    safari.toolTip=@"Open Safari directly if your default browser doesn’t show the sign-in page.";
     signIn.toolTip=@"Use an existing account on this server. No invite or guest name needed.";
     restoreGuest=[self button:@"Restore guest draft" action:@selector(restoreGuest:)];
     restoreGuest.toolTip=@"Copy this room’s local guest draft here for review. Nothing is sent.";
@@ -378,7 +478,7 @@ static NSString *fold(NSString *value) {
     remove=[self button:@"Delete" action:@selector(remove:)];
     react=[self button:@"👍" action:@selector(react:)];
     resolve=[self button:@"Resolve  D" action:@selector(resolve:)]; resolve.hidden=!rust;
-    for(NSView *v in @[address,handle,token,signIn,connect,forget,privacy,picker]) v.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    for(NSView *v in @[address,handle,token,signIn,safari,connect,forget,privacy,picker]) v.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     for(NSTextField *v in @[address,handle,token,composer]) { v.bezelStyle=NSTextFieldRoundedBezel; [(NSTextFieldCell *)v.cell setUsesSingleLineMode:v!=composer]; }
     NSMenu *reactions=[NSMenu new];
     for (NSString *emoji in @[@"👍",@"❤️",@"🎉",@"😂",@"👀",@"☕️"]) {
@@ -389,7 +489,7 @@ static NSString *fold(NSString *value) {
     [react setAccessibilityLabel:@"React with thumbs up. Secondary click for more reactions"]; resolve.toolTip=@"Dismiss only in your inbox";
     address.delegate=self; handle.delegate=self; token.delegate=self;
     address.toolTip=@"Paste a server hostname, secure WebSocket address or Apron room link.";
-    [address setNextKeyView:signIn]; [signIn setNextKeyView:handle]; [handle setNextKeyView:token]; [token setNextKeyView:connect];
+    [address setNextKeyView:signIn]; [signIn setNextKeyView:safari]; [safari setNextKeyView:handle]; [handle setNextKeyView:token]; [token setNextKeyView:connect];
     [connect setNextKeyView:picker]; [picker setNextKeyView:table]; [table setNextKeyView:composer];
     [composer setNextKeyView:send];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(layout:) name:NSWindowDidResizeNotification object:window];
@@ -401,13 +501,13 @@ static NSString *fold(NSString *value) {
     brand.frame=NSMakeRect(20,h-52,181,33);
     profileName.frame=NSMakeRect(20,h-79,186,23);
     section.frame=NSMakeRect(20,h-118,184,23);
-    address.frame=NSMakeRect(17,h-159,190,27); alternate.frame=NSMakeRect(20,h-250,185,23);
-    handle.frame=NSMakeRect(17,h-287,190,27);
-    token.frame=NSMakeRect(17,h-327,190,27);
+    address.frame=NSMakeRect(17,h-159,190,27); alternate.frame=NSMakeRect(20,h-283,185,23);
+    handle.frame=NSMakeRect(17,h-315,190,27);
+    token.frame=NSMakeRect(17,h-352,190,27);
     privacy.frame=NSMakeRect(18,61,184,23);
     status.frame=NSMakeRect(19,89,190,25);
     picker.frame=NSMakeRect(16,h-153,192,30);
-    CGFloat extra=externalAvailable?38:0;
+    CGFloat extra=(externalAvailable || signingIn)?38:0;
     sidebar.frame=NSMakeRect(12,137+extra,200,h-304-extra);
     roomButtons.frame=NSMakeRect(0,0,200,h-304-extra);
     heading.frame=NSMakeRect(x,h-51,main-235,34);
@@ -483,6 +583,7 @@ static NSString *fold(NSString *value) {
 - (void)clear {
     returnPoint=nil; focusFilter.state=NSControlStateValueOff; search.stringValue=@""; lastResolved=nil; linkedRoom=nil;
     state=core(@{@"reset":@YES}); inbox=apron_triage(); room=@"general"; identity=@""; mode=@""; target=@"";
+    useSafari=NO;
     readOnly=externalAvailable=browserAccount=signingIn=NO;
     guestScope=nil; redemption=nil; login=nil;
     activeDraft=nil; scope=nil; caps=@[]; available=@[]; rows=@[];
@@ -579,12 +680,15 @@ static NSString *fold(NSString *value) {
     profileName.toolTip=private?nil:profileName.stringValue;
     section.stringValue=connected?(apron_triage()?@"VIEWS":@"ROOMS"):@"JOIN A SERVER";
     address.hidden=token.hidden=handle.hidden=alternate.hidden=connected;
-    CGFloat y=connected?15:window.contentView.bounds.size.height-374;
+    CGFloat y=connected?15:window.contentView.bounds.size.height-397;
     connect.frame=NSMakeRect(16,y,108,34);
     forget.frame=NSMakeRect(NSMaxX(connect.frame)+10,y,74,34);
     signIn.hidden=connected && (!authorized || !externalAvailable || credential.length);
     signIn.enabled=!signIn.hidden && !token.stringValue.length && !pending[@"sending"];
-    signIn.frame=NSMakeRect(16,connected?127:y+169,192,34);
+    signIn.frame=NSMakeRect(16,connected?127:y+192,192,34);
+    safari.hidden=connected && (!login || useSafari);
+    safari.enabled=!safari.hidden && !token.stringValue.length;
+    safari.frame=NSMakeRect(16,connected?127:y+153,192,34);
     signIn.bezelColor=ink();
     connect.bezelColor=nil;
     picker.hidden=sidebar.hidden=!connected;
@@ -818,18 +922,31 @@ static NSString *fold(NSString *value) {
     browser.presentationContextProvider=self;
     return [browser start];
 }
+- (void)launchSafari:(NSURL *)url completion:(void (^)(NSError *))completion {
+    NSURL *app=[NSURL fileURLWithPath:@"/Applications/Safari.app" isDirectory:YES];
+    NSWorkspaceOpenConfiguration *config=[NSWorkspaceOpenConfiguration configuration];
+    config.activates=YES;
+    [NSWorkspace.sharedWorkspace openURLs:@[url] withApplicationAtURL:app configuration:config
+                      completionHandler:^(NSRunningApplication *application,NSError *error) {
+        dispatch_async(dispatch_get_main_queue(),^{ completion(error); });
+    }];
+}
 - (void)startLogin:(NSDictionary *)external {
     // The code is redeemable on a new connection. Never send it on the guest
     // connection, where Apron would treat this as linking an identity.
     [self closeSocket];
-    login=[[BrowserLogin alloc] initWithServer:endpoint(endpointString) external:external];
+    if (useSafari && !(localReturn=[LocalReturn new])) {
+        [self disconnect]; [self refresh:@"Could not start local sign-in"]; return;
+    }
+    login=[[BrowserLogin alloc] initWithServer:endpoint(endpointString) external:external redirect:localReturn.redirect ?: redirectURI];
     if (!login) { [self disconnect]; [self refresh:@"Invalid sign-in page"]; return; }
-    [self refresh:@"Waiting for browser…"];
+    [self refresh:useSafari?@"Waiting for Safari…":@"Waiting for browser…"];
     BrowserLogin *attempt=login;
     __weak Client *weakSelf=self;
-    BOOL started=[self presentLogin:login.url completion:^(NSURL *callback,NSError *error) {
+    ASWebAuthenticationSessionCompletionHandler finish=^(NSURL *callback,NSError *error) {
         Client *client=weakSelf;
         if (!client || client->login!=attempt) return;
+        [client->localReturn stop]; client->localReturn=nil;
         client->login=nil; client->browser=nil;
         client->redemption=error ? nil : [attempt redeem:callback];
         if (!client->redemption) {
@@ -837,19 +954,35 @@ static NSString *fold(NSString *value) {
             [client refresh:error.code==ASWebAuthenticationSessionErrorCodeCanceledLogin?@"Sign-in canceled":@"Sign-in failed · Try again"];
             return;
         }
+        if (client->useSafari) [NSApp activateIgnoringOtherApps:YES];
         [client openSocket];
-    }];
-    if (!started) { [self disconnect]; [self refresh:@"Could not open browser"]; }
+    };
+    __weak BrowserLogin *pendingLogin=attempt;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,5*60*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        Client *client=weakSelf;
+        if (client && client->login && client->login==pendingLogin) {
+            [client disconnect]; [client refresh:@"Sign-in expired · Try again"];
+        }
+    });
+    if (useSafari) {
+        [localReturn listenForState:attempt.state completion:^(NSURL *callback){ finish(callback,nil); }];
+        [self launchSafari:attempt.url completion:^(NSError *error){
+            if (error) finish(nil,error);
+        }];
+    } else if (![self presentLogin:login.url completion:finish]) {
+        [self disconnect]; [self refresh:@"Could not open browser · Try Safari"];
+    }
 }
 - (void)signIn:(id)sender {
-    if (!signIn.enabled || signIn.hidden || token.stringValue.length) return;
+    NSButton *button=sender==safari?safari:signIn;
+    if (!button.enabled || button.hidden || token.stringValue.length) return;
     NSDictionary *link=roomLink([address.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
     NSURL *url=endpoint(link[@"server"] ?: address.stringValue);
     if (![url.scheme isEqual:@"wss"]) { [self refresh:@"Enter a secure WSS server to sign in."]; return; }
-    NSString *destination=connected && !inbox ? room : link[@"room"];
+    NSString *destination=signingIn?linkedRoom:connected && !inbox ? room : link[@"room"];
     [self disconnect];
     address.stringValue=endpointString=url.absoluteString;
-    username=@"Signing in…"; signingIn=YES;
+    username=@"Signing in…"; signingIn=YES; useSafari=button==safari;
     guestScope=[self profile];
     [NSUserDefaults.standardUserDefaults setObject:endpointString forKey:@"server"];
     linkedRoom=destination;
@@ -1273,7 +1406,7 @@ static NSString *fold(NSString *value) {
 }
 - (void)disconnect {
     [self remember]; [self closeSocket]; connected=NO; // Preserve preview privacy across reconnects.
-    login=nil; [browser cancel]; browser=nil;
+    login=nil; [browser cancel]; browser=nil; [localReturn stop]; localReturn=nil;
     credential=nil; token.stringValue=@""; [self clear]; [self draw]; [self refresh:@"Disconnected"];
 }
 - (void)forget:(id)sender {

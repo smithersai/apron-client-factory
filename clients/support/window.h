@@ -18,10 +18,12 @@ static inline NSDictionary *decode(NSData *d) {
 }
 @interface ApronWindow : NSWindow
 @end
-@class BrowserLogin;
+@class BrowserLogin, LocalReturn;
 @interface Client : NSObject <NSApplicationDelegate,NSTableViewDataSource,NSTableViewDelegate,NSSearchFieldDelegate,NSURLSessionTaskDelegate,ASWebAuthenticationPresentationContextProviding> {
     NSWindow *window;
-    NSButton *signIn, *restoreGuest;
+    NSButton *signIn, *safari, *restoreGuest;
+    LocalReturn *localReturn;
+    BOOL useSafari;
     ASWebAuthenticationSession *browser;
     BrowserLogin *login;
     NSDictionary *redemption;
@@ -71,6 +73,7 @@ static inline NSDictionary *decode(NSData *d) {
 - (void)closeSocket;
 - (void)signIn:(id)sender;
 - (void)restoreGuest:(id)sender;
+- (void)launchSafari:(NSURL *)url completion:(void (^)(NSError *))completion;
 - (BOOL)presentLogin:(NSURL *)url completion:(ASWebAuthenticationSessionCompletionHandler)completion;
 - (void)toggle:(id)sender;
 - (void)consume:(NSDictionary *)frame;
