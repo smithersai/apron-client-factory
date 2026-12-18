@@ -255,8 +255,19 @@ static NSString *letter(NSString *s) {
 @end
 @interface RoomChoice : NSButton
 @property BOOL current;
+@property NSUInteger unreadCount;
 @end
 @implementation RoomChoice
+- (NSRect)focusRingMaskBounds { return self.bounds; }
+- (void)drawFocusRingMask {
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:8 yRadius:8] fill];
+}
+- (NSString *)accessibilityLabel {
+    NSString *name=self.title;
+    if (self.current) name=[name stringByAppendingString:@", selected"];
+    if (!self.unreadCount) return name;
+    return [name stringByAppendingFormat:@", %lu unread",(unsigned long)self.unreadCount];
+}
 - (void)drawRect:(NSRect)dirty {
     if (self.current || self.highlighted) {
         [[NSColor.whiteColor colorWithAlphaComponent:self.highlighted?.28:.16] setFill];
@@ -264,7 +275,25 @@ static NSString *letter(NSString *s) {
     }
     NSMutableParagraphStyle *paragraph=[NSMutableParagraphStyle new];
     paragraph.lineBreakMode=NSLineBreakByTruncatingTail;
-    [self.title drawInRect:NSInsetRect(self.bounds,11,8) withAttributes:@{
+    NSRect titleRect=NSInsetRect(self.bounds,11,8);
+    if (self.current) {
+        [NSColor.whiteColor setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(3,9,3,NSHeight(self.bounds)-18) xRadius:1.5 yRadius:1.5] fill];
+    }
+    // Keep the count legible even when a long room name is truncated.
+    if (self.unreadCount) {
+        NSString *count=self.unreadCount>99 ? @"99+" : [NSString stringWithFormat:@"%lu",(unsigned long)self.unreadCount];
+        NSDictionary *style=@{NSForegroundColorAttributeName:ink(),
+            NSFontAttributeName:[NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightSemibold]};
+        NSSize size=[count sizeWithAttributes:style];
+        CGFloat width=MAX(22,ceil(size.width)+12);
+        NSRect badge=NSMakeRect(NSMaxX(titleRect)-width,NSMidY(self.bounds)-10,width,20);
+        [NSColor.whiteColor setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:badge xRadius:10 yRadius:10] fill];
+        [count drawAtPoint:NSMakePoint(NSMidX(badge)-size.width/2,NSMidY(badge)-size.height/2) withAttributes:style];
+        titleRect.size.width-=width+6;
+    }
+    [self.title drawInRect:titleRect withAttributes:@{
       NSForegroundColorAttributeName:[NSColor.whiteColor colorWithAlphaComponent:self.current?1:.8],
       NSFontAttributeName:[NSFont systemFontOfSize:14 weight:self.current?NSFontWeightSemibold:NSFontWeightRegular],
       NSParagraphStyleAttributeName:paragraph}];
@@ -404,6 +433,7 @@ static NSString *fold(NSString *value) {
     search.toolTip=@"Search this view. Try user:@ada, room:#general, or a quoted room title.";
     jump=[self button:@"Open  ↩" action:@selector(openMessage:)];
     keyboard=[self button:@"Keys  ?" action:@selector(help:)];
+    [keyboard setAccessibilityLabel:@"Keyboard shortcuts"];
     workflow=dict(core(@{@"profile":@YES})[@"profile"]);
     if (workflow.count) {
         NSString *label=str(workflow[@"label"]);
@@ -494,7 +524,8 @@ static NSString *fold(NSString *value) {
     address.delegate=self; handle.delegate=self; token.delegate=self;
     address.toolTip=@"Paste a server hostname, secure WebSocket address or Apron room link.";
     [address setNextKeyView:signIn]; [signIn setNextKeyView:safari]; [safari setNextKeyView:handle]; [handle setNextKeyView:token]; [token setNextKeyView:connect];
-    [connect setNextKeyView:picker]; [picker setNextKeyView:table]; [table setNextKeyView:composer];
+    [connect setNextKeyView:picker]; [picker setNextKeyView:search];
+    [search setNextKeyView:table]; [table setNextKeyView:composer];
     [composer setNextKeyView:send];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(layout:) name:NSWindowDidResizeNotification object:window];
     [self layout:nil]; [self clear]; [self draw];
@@ -839,7 +870,7 @@ static NSString *fold(NSString *value) {
         if (order<MAX(1,floor(sidebar.frame.size.height/37))) {
             RoomChoice *item=[RoomChoice buttonWithTitle:title target:self action:@selector(sidebar:)];
             item.tag=picker.numberOfItems-1; item.alignment=NSTextAlignmentLeft;
-            if ([unread countForObject:rid]) item.title=[title stringByAppendingFormat:@"    %lu",(unsigned long)[unread countForObject:rid]];
+            item.unreadCount=[unread countForObject:rid];
             item.bordered=NO; item.current=!inbox && [rid isEqual:room]; item.toolTip=title;
             [item.widthAnchor constraintEqualToConstant:200].active=YES;
             [item.heightAnchor constraintEqualToConstant:34].active=YES;
