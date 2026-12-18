@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path"
 import { memory } from "../runtime.mjs"
 import { challenge, validate } from "../apron/custom.mjs"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 import { Edit, editor, generate, rewrite } from "../dist/apron-custom.js"
 import { Apron, features } from "../dist/apron.js"
 import { localRuntime, modelID } from "../factory/local.mjs"

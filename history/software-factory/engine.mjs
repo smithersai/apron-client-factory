@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { buildFactory, FACTORY_VERSION } from "../dist/ApronFactory.js"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 import {
   buildCacheMeta,
   computeStepKey,
