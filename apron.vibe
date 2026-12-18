@@ -99,12 +99,12 @@ const executor = CaseExecutor.make(item => Effect.succeed({
   }))
 
 export function evaluate(results: readonly { name: string; matched: boolean }[], suiteName: string = "apron-desktop-v11") {
-  return Effect.gen(function*() {
-    const suite = yield* Suite.make({
+  return effect {
+    const suite = try Suite.make({
       name: suiteName, concurrency: 1,
       cases: results.map(row => ({ name: row.name, input: row.matched })),
-      bindings: [Binding.make({ scorer: exact, appliesTo: target })],
+      bindings: [try Effect.sync(() => Binding.make({ scorer: exact, appliesTo: target }))],
     })
-    return yield* Runner.run(suite, { runId: "apron-offline", at: "2026-12-15T00:00:00.000Z" })
-  }).pipe(Effect.provide(Layer.succeed(CaseExecutor.CaseExecutor)(executor)))
+    return try Runner.run(suite, { runId: "apron-offline", at: "2026-12-15T00:00:00.000Z" })
+  } |> Effect.provide(%, Layer.succeed(CaseExecutor.CaseExecutor)(executor))
 }

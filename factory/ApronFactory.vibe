@@ -1,37 +1,25 @@
 // Real Smithers Flow & Action DAG for the Apron Software Factory.
-// Compiles cleanly with vibelang@0.0.13 against @smthrs/flow and @smthrs/plan.
+// Compiles cleanly with vibelang@0.0.16 against @smthrs/flow and @smthrs/plan.
 import { Action, Flow } from "@smthrs/flow"
 import { FileSet, Node } from "@smthrs/plan"
 import { Schema } from "effect"
 
 export const FACTORY_VERSION = "apron-factory/v1"
 
-export const TargetLanguage = Schema.Literals(["swift", "rust"])
-export type TargetLanguage = typeof TargetLanguage.Type
+export schema TargetLanguage = "swift" | "rust"
+export schema StepId = "spec" | "contracts" | "reducer" | "inbox" | "composer" | "workflow" | "integration"
 
-export const StepId = Schema.Literals([
-  "spec",
-  "contracts",
-  "reducer",
-  "inbox",
-  "composer",
-  "workflow",
-  "integration",
-])
-export type StepId = typeof StepId.Type
-
-export const StepResult = Schema.Struct({
-  stepId: StepId,
-  action: Schema.String,
-  stepKey: Schema.String,
-  path: Schema.String,
-  sha256: Schema.String,
-  cache: Schema.Literals(["hit", "miss"]),
-  elapsedMs: Schema.Number,
-  model: Schema.String,
-  originExecutionId: Schema.String,
-})
-export type StepResult = typeof StepResult.Type
+export schema StepResult {
+  readonly stepId: StepId
+  readonly action: string
+  readonly stepKey: string
+  readonly path: string
+  readonly sha256: string
+  readonly cache: "hit" | "miss"
+  readonly elapsedMs: number
+  readonly model: string
+  readonly originExecutionId: string
+}
 
 export interface StepDefinition {
   readonly id: StepId
@@ -213,18 +201,17 @@ export function buildFactory(language: TargetLanguage) {
       onConflict: "serialize",
     },
     body: Node.capture({ language, steps, version: FACTORY_VERSION }, () =>
-      specAction.call({ stepId: "spec" }).pipe(
-        Node.andThen(contractsAction.call({ stepId: "contracts" })),
-        Node.andThen(
+      specAction.call({ stepId: "spec" })
+        |> Node.andThen(%, contractsAction.call({ stepId: "contracts" }))
+        |> Node.andThen(%,
           Node.all({
             reducer: reducerAction.call({ stepId: "reducer" }),
             inbox: inboxAction.call({ stepId: "inbox" }),
             composer: composerAction.call({ stepId: "composer" }),
             workflow: workflowAction.call({ stepId: "workflow" }),
           }),
-        ),
-        Node.andThen(integrationAction.call({ stepId: "integration" })),
-      )),
+        )
+        |> Node.andThen(%, integrationAction.call({ stepId: "integration" }))),
   })
 
   return {

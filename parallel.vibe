@@ -64,9 +64,8 @@ export function build(name: string, extension: string, contract: Feature,
     payload: {}, success: Schema.Unknown,
     error: Schema.Union([AgentAction.AgentFailure, Schema.String]),
     effects: { reads: outputs, writes: outputs, mode: "expected", tier: "compensable", onConflict: "serialize" },
-    body: () => prepared.pipe(
-      Node.andThen(verify),
-    ),
+    body: () => prepared
+      |> Node.andThen(%, verify),
   })
   return { flow, lanes, gates, checks, outputs }
 }
