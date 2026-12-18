@@ -1,6 +1,5 @@
 // Paired eval. The agent edits the original generation prompts before it builds a new client.
 // The example below is for reading and fixture debugging only. Never pass it to the editor.
-import { features as original } from "./apron.js"
 import { build, type Feature } from "./parallel.js"
 import { AgentAction } from "@smthrs/agent"
 import { Action, Flow } from "@smthrs/flow"
@@ -20,10 +19,16 @@ export const editor = AgentAction.implement(Edit, {
   system: ["Edit prompts only. No filesystem, network or tools. Return JSON without Markdown."],
   prompt: ({ original }) => editPrompt(original),
 })
+// Serialize the checked-in prompt data once. A circular prompt is invalid input.
+module prompts {
+  import { features } from "./apron.js"
+  export const originalPrompts = JSON.stringify(features)
+}
+import { originalPrompts } from prompts
 export const rewrite = Flow.make("ApronCustom/Rewrite", {
   payload: {}, success: Schema.String, error: AgentAction.AgentFailure,
   effects: { reads: [], writes: [], tier: "compensable", mode: "expected", onConflict: "serialize" },
-  body: () => Edit.call({ original: JSON.stringify(original) }),
+  body: () => Edit.call({ original: originalPrompts }),
 })
 
 // The host validates the edit receipt and passes the parsed agent output here.

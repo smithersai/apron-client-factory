@@ -2,7 +2,7 @@
 import { Effect } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 
 export function recorder(name, mode, dir = resolve(".vibe/reports")) {
   const start = performance.now(), rows = [], owners = new Map(), outcomes = {}

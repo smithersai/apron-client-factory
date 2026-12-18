@@ -10,7 +10,7 @@ import { challenge, manifest, validate } from "../apron/custom.mjs"
 import { editInput, expandEdit, editFormat } from "./edit-grammar.mjs"
 import { Apron,features } from "../dist/apron.js"
 import { Edit, generate } from "../dist/apron-custom.js"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 import { stores, readGeneration, byPath } from "./store.mjs"
 
 export const sha = data => createHash("sha256").update(data).digest("hex")

@@ -5,7 +5,7 @@ import { Budget } from "@smthrs/agent"
 import { Effect } from "effect"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { route } from "../dist/agent/AgentFiles.js"
+import { route } from "@smthrs/agent/AgentFiles"
 
 export const cheap = "claude-haiku-5-5"
 export const strong = "claude-sonnet-4-6"

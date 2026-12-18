@@ -3,7 +3,7 @@
 import { NodeFileSystem, NodePath } from "@effect/platform-node-shared"
 import * as NodeDatabase from "@smthrs/database/node/NodeDatabase"
 import * as DurableWriter from "@smthrs/database/DurableWriter"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 import { createHash } from "node:crypto"
 import { Journal, JournalEvent, SqlJournal } from "@smthrs/journal"
 import * as Migrations from "@smthrs/journal/Migrations"

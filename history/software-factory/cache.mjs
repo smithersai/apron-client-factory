@@ -15,7 +15,7 @@ import { createHash } from "node:crypto"
 import { lstatSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { FACTORY_VERSION } from "../dist/ApronFactory.js"
-import * as Evidence from "../dist/agent/GenerationEvidence.js"
+import * as Evidence from "@smthrs/agent/GenerationEvidence"
 
 export const SEED_FORMAT = "apron-factory-seed/v1"
 

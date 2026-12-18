@@ -1,4 +1,4 @@
-import * as AgentFiles from "./agent/AgentFiles.js"
+import * as AgentFiles from "@smthrs/agent/AgentFiles"
 import { Action, Flow } from "@smthrs/flow"
 import { AgentAction } from "@smthrs/agent"
 import { FileSet, Node } from "@smthrs/plan"
