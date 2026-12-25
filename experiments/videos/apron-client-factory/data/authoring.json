@@ -1,0 +1,334 @@
+{
+ "source": "factory/authoring.json",
+ "commit": "b3f0bf47a44e2b1b0c709fbafe8be0612bb22985",
+ "scope": "Successful author calls counted by the CLI. Cold baselines have real compilation and failing native observations. Timing excludes installation and compilation. Model-provider billing unavailable.",
+ "runs": [
+  {
+   "description": "Empty Swift, rejected.",
+   "language": "swift",
+   "hits": 0,
+   "misses": 7,
+   "elapsedMs": 625881.822667,
+   "tokens": 308608,
+   "usd": null,
+   "acceptance": {
+    "passed": null,
+    "total": null,
+    "observedOrder": null,
+    "failed": [
+     "11-numeric-ordering/out-of-order/plain",
+     "11-numeric-ordering/out-of-order/extra",
+     "12-room-moves/live/plain",
+     "12-room-moves/live/extra",
+     "18-user-id-forms/live/plain",
+     "18-user-id-forms/live/extra"
+    ]
+   },
+   "steps": [
+    {
+     "stepId": "spec",
+     "cache": "miss",
+     "elapsedMs": 43384.096833,
+     "tokens": 21791
+    },
+    {
+     "stepId": "contracts",
+     "cache": "miss",
+     "elapsedMs": 115678.551875,
+     "tokens": 45352
+    },
+    {
+     "stepId": "reducer",
+     "cache": "miss",
+     "elapsedMs": 350937.205917,
+     "tokens": 97692
+    },
+    {
+     "stepId": "inbox",
+     "cache": "miss",
+     "elapsedMs": 137626.874708,
+     "tokens": 47345
+    },
+    {
+     "stepId": "composer",
+     "cache": "miss",
+     "elapsedMs": 36109.635083,
+     "tokens": 22639
+    },
+    {
+     "stepId": "workflow",
+     "cache": "miss",
+     "elapsedMs": 52269.42220900001,
+     "tokens": 25234
+    },
+    {
+     "stepId": "integration",
+     "cache": "miss",
+     "elapsedMs": 115852.71362500003,
+     "tokens": 48555
+    }
+   ]
+  },
+  {
+   "description": "Change only language. Reuse the Swift specification. Rejected.",
+   "language": "rust",
+   "hits": 1,
+   "misses": 6,
+   "elapsedMs": 515788.7405,
+   "tokens": 302916,
+   "usd": null,
+   "acceptance": {
+    "passed": null,
+    "total": null,
+    "observedOrder": null,
+    "failed": [
+     "11-numeric-ordering/out-of-order/plain",
+     "11-numeric-ordering/out-of-order/extra",
+     "12-room-moves/live/plain",
+     "12-room-moves/live/extra",
+     "18-user-id-forms/live/plain",
+     "18-user-id-forms/live/extra"
+    ]
+   },
+   "steps": [
+    {
+     "stepId": "spec",
+     "cache": "hit",
+     "elapsedMs": 8.54849999999999,
+     "tokens": 0
+    },
+    {
+     "stepId": "contracts",
+     "cache": "miss",
+     "elapsedMs": 110282.90299999999,
+     "tokens": 44477
+    },
+    {
+     "stepId": "reducer",
+     "cache": "miss",
+     "elapsedMs": 297823.559708,
+     "tokens": 90230
+    },
+    {
+     "stepId": "inbox",
+     "cache": "miss",
+     "elapsedMs": 147311.69245799998,
+     "tokens": 52450
+    },
+    {
+     "stepId": "composer",
+     "cache": "miss",
+     "elapsedMs": 109641.73395800001,
+     "tokens": 40510
+    },
+    {
+     "stepId": "workflow",
+     "cache": "miss",
+     "elapsedMs": 54839.68512499999,
+     "tokens": 27439
+    },
+    {
+     "stepId": "integration",
+     "cache": "miss",
+     "elapsedMs": 107618.66924999998,
+     "tokens": 47810
+    }
+   ]
+  },
+  {
+   "description": "Clarify batched room_update and complete resolved snapshots.",
+   "language": "swift",
+   "hits": 5,
+   "misses": 2,
+   "elapsedMs": 302681.713417,
+   "tokens": 110662,
+   "usd": null,
+   "acceptance": {
+    "passed": 41,
+    "total": 41,
+    "observedOrder": [
+     "2",
+     "10",
+     "12",
+     "20",
+     "100"
+    ],
+    "failed": []
+   },
+   "steps": [
+    {
+     "stepId": "spec",
+     "cache": "hit",
+     "elapsedMs": 11.202792000000045,
+     "tokens": 0
+    },
+    {
+     "stepId": "contracts",
+     "cache": "hit",
+     "elapsedMs": 4.593500000000063,
+     "tokens": 0
+    },
+    {
+     "stepId": "reducer",
+     "cache": "miss",
+     "elapsedMs": 203649.49941699998,
+     "tokens": 65215
+    },
+    {
+     "stepId": "inbox",
+     "cache": "hit",
+     "elapsedMs": 11.013749999999959,
+     "tokens": 0
+    },
+    {
+     "stepId": "composer",
+     "cache": "hit",
+     "elapsedMs": 7.042041999999924,
+     "tokens": 0
+    },
+    {
+     "stepId": "workflow",
+     "cache": "hit",
+     "elapsedMs": 8.019125000000031,
+     "tokens": 0
+    },
+    {
+     "stepId": "integration",
+     "cache": "miss",
+     "elapsedMs": 98750.682542,
+     "tokens": 45447
+    }
+   ]
+  },
+  {
+   "description": "Same reducer corrections for Rust.",
+   "language": "rust",
+   "hits": 5,
+   "misses": 2,
+   "elapsedMs": 374047.9915,
+   "tokens": 132291,
+   "usd": null,
+   "acceptance": {
+    "passed": 41,
+    "total": 41,
+    "observedOrder": [
+     "2",
+     "10",
+     "12",
+     "20",
+     "100"
+    ],
+    "failed": []
+   },
+   "steps": [
+    {
+     "stepId": "spec",
+     "cache": "hit",
+     "elapsedMs": 13.957332999999949,
+     "tokens": 0
+    },
+    {
+     "stepId": "contracts",
+     "cache": "hit",
+     "elapsedMs": 4.209165999999982,
+     "tokens": 0
+    },
+    {
+     "stepId": "reducer",
+     "cache": "miss",
+     "elapsedMs": 285172.25279199996,
+     "tokens": 87542
+    },
+    {
+     "stepId": "inbox",
+     "cache": "hit",
+     "elapsedMs": 12.664207999999917,
+     "tokens": 0
+    },
+    {
+     "stepId": "composer",
+     "cache": "hit",
+     "elapsedMs": 9.964458000000036,
+     "tokens": 0
+    },
+    {
+     "stepId": "workflow",
+     "cache": "hit",
+     "elapsedMs": 7.673708999999917,
+     "tokens": 0
+    },
+    {
+     "stepId": "integration",
+     "cache": "miss",
+     "elapsedMs": 88602.756834,
+     "tokens": 44749
+    }
+   ]
+  },
+  {
+   "description": "Change only Swift prioritizeMentions.",
+   "language": "swift",
+   "hits": 5,
+   "misses": 2,
+   "elapsedMs": 342893.944042,
+   "tokens": 120794,
+   "usd": null,
+   "acceptance": {
+    "passed": 41,
+    "total": 41,
+    "observedOrder": [
+     "12",
+     "100",
+     "2",
+     "10",
+     "20"
+    ],
+    "failed": []
+   },
+   "steps": [
+    {
+     "stepId": "spec",
+     "cache": "hit",
+     "elapsedMs": 7.575874999999996,
+     "tokens": 0
+    },
+    {
+     "stepId": "contracts",
+     "cache": "hit",
+     "elapsedMs": 4.09841700000004,
+     "tokens": 0
+    },
+    {
+     "stepId": "reducer",
+     "cache": "hit",
+     "elapsedMs": 10.001958000000059,
+     "tokens": 0
+    },
+    {
+     "stepId": "inbox",
+     "cache": "miss",
+     "elapsedMs": 216957.383208,
+     "tokens": 70833
+    },
+    {
+     "stepId": "composer",
+     "cache": "hit",
+     "elapsedMs": 11.705375000000004,
+     "tokens": 0
+    },
+    {
+     "stepId": "workflow",
+     "cache": "hit",
+     "elapsedMs": 9.657332999999994,
+     "tokens": 0
+    },
+    {
+     "stepId": "integration",
+     "cache": "miss",
+     "elapsedMs": 125720.30266700001,
+     "tokens": 49961
+    }
+   ]
+  }
+ ]
+}
