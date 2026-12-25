@@ -1,0 +1,14 @@
+{
+  "protocol": 11,
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "b9ca7aa55c6cd87c188f9412786c82b483994dcb",
+    "sourceSha256": "d5985225d2b8f1c052e0f411043ff417a8784e8e63ae267808f97944968ed602"
+  },
+  "host": {
+    "file": "clients/support/window.m",
+    "from": "- (void)send:(id)sender {",
+    "to": "- (void)receive {",
+    "sha256": "ac2d7f8566f5df0f87e37c4b5a1ad2fbc3bb4a652df0cb264e94957d08bd58a3"
+  }
+}
