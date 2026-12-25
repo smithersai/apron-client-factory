@@ -232,9 +232,8 @@ export async function runFactory({
                 }),
               )
 
-              // 4. Query @smthrs/step-cache CacheStore (preferring exact provenance when hydrated from seed).
-              const expectedProvenance = hydrated.provenanceByKey.get(stepKey)
-              const cached = await storeRuntime.runPromise(lookupCache(stepKey, expectedProvenance))
+              // 4. Query @smthrs/step-cache CacheStore.
+              const cached = await storeRuntime.runPromise(lookupCache(stepKey))
               const inputDigests = upstreamFiles
                 .map(({ path, sha256: digest }) => ({ path, sha256: digest }))
                 .sort((a, b) => (a.path < b.path ? -1 : 1))
