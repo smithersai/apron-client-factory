@@ -1,0 +1,447 @@
+{
+  "sent": {
+    "ada": [
+      {
+        "id": "Ada-1",
+        "method": "auth",
+        "params": {
+          "scheme": "guest",
+          "name": "Ada"
+        }
+      },
+      {
+        "id": "Ada-2",
+        "method": "room_list",
+        "params": {
+          "members": true
+        }
+      },
+      {
+        "id": "Ada-3",
+        "method": "history",
+        "params": {
+          "room_id": "general",
+          "before": "log-2",
+          "limit": 200
+        }
+      },
+      {
+        "id": "Ada-4",
+        "method": "message",
+        "params": {
+          "body": {
+            "text": "Is this thread live?"
+          },
+          "room_id": "general"
+        }
+      },
+      {
+        "id": "Ada-5",
+        "method": "message",
+        "params": {
+          "body": {
+            "text": "Is this thread still live?"
+          },
+          "message_id": "log-4",
+          "room_id": "general"
+        }
+      },
+      {
+        "id": "Ada-6",
+        "method": "message",
+        "params": {
+          "body": {
+            "text": "Remove me"
+          },
+          "room_id": "general"
+        }
+      },
+      {
+        "id": "Ada-7",
+        "method": "message",
+        "params": {
+          "room_id": "general",
+          "message_id": "log-8",
+          "deleted": true
+        }
+      },
+      {
+        "id": "Ada-8",
+        "method": "me",
+        "params": {}
+      }
+    ],
+    "bo": [
+      {
+        "id": "Bo-1",
+        "method": "auth",
+        "params": {
+          "scheme": "guest",
+          "name": "Bo"
+        }
+      },
+      {
+        "id": "Bo-2",
+        "method": "room_list",
+        "params": {
+          "members": true
+        }
+      },
+      {
+        "id": "Bo-3",
+        "method": "history",
+        "params": {
+          "room_id": "general",
+          "before": "log-3",
+          "limit": 200
+        }
+      },
+      {
+        "id": "Bo-4",
+        "method": "message",
+        "params": {
+          "body": {
+            "text": "Yes, reading you in Relay."
+          },
+          "reply_to": {
+            "message_id": "log-4"
+          },
+          "room_id": "general"
+        }
+      },
+      {
+        "id": "Bo-5",
+        "method": "reactions",
+        "params": {
+          "message_id": "log-4",
+          "emojis": [
+            "👍"
+          ]
+        }
+      },
+      {
+        "id": "Bo-6",
+        "method": "me",
+        "params": {}
+      }
+    ],
+    "cy": [
+      {
+        "id": "Cy-1",
+        "method": "auth",
+        "params": {
+          "scheme": "guest",
+          "name": "Cy"
+        }
+      },
+      {
+        "id": "Cy-2",
+        "method": "room_list",
+        "params": {
+          "members": true
+        }
+      },
+      {
+        "id": "Cy-3",
+        "method": "history",
+        "params": {
+          "room_id": "general",
+          "before": "log-10",
+          "limit": 200
+        }
+      }
+    ]
+  },
+  "records": [
+    {
+      "log_id": "log-1",
+      "room_id": "general",
+      "title": "General"
+    },
+    {
+      "log_id": "log-2",
+      "members": [
+        {
+          "joined": true,
+          "user": {
+            "name": "Ada",
+            "user_id": "guest_1"
+          }
+        }
+      ],
+      "room_id": "general"
+    },
+    {
+      "log_id": "log-3",
+      "members": [
+        {
+          "joined": true,
+          "user": {
+            "name": "Bo",
+            "user_id": "guest_2"
+          }
+        }
+      ],
+      "room_id": "general"
+    },
+    {
+      "body": {
+        "text": "Is this thread live?"
+      },
+      "from": {
+        "name": "Ada",
+        "user_id": "guest_1"
+      },
+      "log_id": "log-4",
+      "message_id": "log-4",
+      "room_id": "general"
+    },
+    {
+      "body": {
+        "text": "Yes, reading you in Relay."
+      },
+      "from": {
+        "name": "Bo",
+        "user_id": "guest_2"
+      },
+      "log_id": "log-5",
+      "message_id": "log-5",
+      "reply_to": {
+        "message_id": "log-4"
+      },
+      "room_id": "general"
+    },
+    {
+      "log_id": "log-6",
+      "message_id": "log-4",
+      "reactions": [
+        {
+          "emojis": [
+            "👍"
+          ],
+          "from": {
+            "name": "Bo",
+            "user_id": "guest_2"
+          }
+        }
+      ],
+      "room_id": "general"
+    },
+    {
+      "body": {
+        "text": "Is this thread still live?"
+      },
+      "from": {
+        "name": "Ada",
+        "user_id": "guest_1"
+      },
+      "log_id": "log-7",
+      "message_id": "log-4",
+      "prev_log_id": "log-4",
+      "room_id": "general"
+    },
+    {
+      "deleted": true,
+      "from": {
+        "name": "Ada",
+        "user_id": "guest_1"
+      },
+      "log_id": "log-8",
+      "message_id": "log-8",
+      "room_id": "general"
+    },
+    {
+      "deleted": true,
+      "from": {
+        "name": "Ada",
+        "user_id": "guest_1"
+      },
+      "log_id": "log-9",
+      "message_id": "log-8",
+      "prev_log_id": "log-8",
+      "room_id": "general"
+    },
+    {
+      "log_id": "log-10",
+      "members": [
+        {
+          "joined": true,
+          "user": {
+            "name": "Cy",
+            "user_id": "guest_3"
+          }
+        }
+      ],
+      "room_id": "general"
+    }
+  ],
+  "messages": {
+    "ada": [
+      {
+        "body": {
+          "text": "Is this thread still live?"
+        },
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-7",
+        "message_id": "log-4",
+        "prev_log_id": "log-4",
+        "reactions": [
+          {
+            "emoji": "👍",
+            "user_ids": [
+              "guest_2"
+            ]
+          }
+        ],
+        "room_id": "general"
+      },
+      {
+        "body": {
+          "text": "Yes, reading you in Relay."
+        },
+        "from": {
+          "name": "Bo",
+          "user_id": "guest_2"
+        },
+        "log_id": "log-5",
+        "message_id": "log-5",
+        "reply_to": {
+          "message_id": "log-4"
+        },
+        "room_id": "general"
+      },
+      {
+        "deleted": true,
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-9",
+        "message_id": "log-8",
+        "prev_log_id": "log-8",
+        "room_id": "general"
+      }
+    ],
+    "bo": [
+      {
+        "body": {
+          "text": "Is this thread still live?"
+        },
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-7",
+        "message_id": "log-4",
+        "prev_log_id": "log-4",
+        "reactions": [
+          {
+            "emoji": "👍",
+            "user_ids": [
+              "guest_2"
+            ]
+          }
+        ],
+        "room_id": "general"
+      },
+      {
+        "body": {
+          "text": "Yes, reading you in Relay."
+        },
+        "from": {
+          "name": "Bo",
+          "user_id": "guest_2"
+        },
+        "log_id": "log-5",
+        "message_id": "log-5",
+        "reply_to": {
+          "message_id": "log-4"
+        },
+        "room_id": "general"
+      },
+      {
+        "deleted": true,
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-9",
+        "message_id": "log-8",
+        "prev_log_id": "log-8",
+        "room_id": "general"
+      }
+    ],
+    "cy": [
+      {
+        "body": {
+          "text": "Is this thread still live?"
+        },
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-7",
+        "message_id": "log-4",
+        "prev_log_id": "log-4",
+        "reactions": [
+          {
+            "emoji": "👍",
+            "user_ids": [
+              "guest_2"
+            ]
+          }
+        ],
+        "room_id": "general"
+      },
+      {
+        "body": {
+          "text": "Yes, reading you in Relay."
+        },
+        "from": {
+          "name": "Bo",
+          "user_id": "guest_2"
+        },
+        "log_id": "log-5",
+        "message_id": "log-5",
+        "reply_to": {
+          "message_id": "log-4"
+        },
+        "room_id": "general"
+      },
+      {
+        "deleted": true,
+        "from": {
+          "name": "Ada",
+          "user_id": "guest_1"
+        },
+        "log_id": "log-9",
+        "message_id": "log-8",
+        "prev_log_id": "log-8",
+        "room_id": "general"
+      }
+    ]
+  },
+  "inbox": {
+    "ada": [
+      {
+        "message_id": "log-5"
+      }
+    ],
+    "bo": [
+      {
+        "message_id": "log-4"
+      }
+    ],
+    "cy": [
+      {
+        "message_id": "log-4"
+      },
+      {
+        "message_id": "log-5"
+      }
+    ]
+  }
+}

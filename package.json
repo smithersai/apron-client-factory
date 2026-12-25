@@ -8,6 +8,7 @@
     "generate": "node factory/generate.mjs",
     "check": "node factory/check.mjs",
     "test": "node history/apron/eval.mjs --self-test && node history/apron/custom-cli.mjs --self-test && node --test history/factory.test.mjs factory/records.test.mjs factory/choices.test.mjs history/native/compiler.test.mjs history/native/preflight.test.mjs history/native/provenance.test.mjs",
+    "test:aprond": "node --test history/aprond/aprond.test.mjs",
     "eval:apron": "node history/apron/eval.mjs",
     "factory": "node factory/cli.mjs"
   }
