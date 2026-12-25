@@ -5,6 +5,7 @@ import {mkdtempSync, readFileSync, writeFileSync,rmSync} from "node:fs"
 import {join,resolve} from "node:path"
 import {tmpdir} from "node:os"
 import {spawnSync} from "node:child_process"
+import {DatabaseSync} from "node:sqlite"
 import {loadProduct,editProduct} from "../history/software-factory/prompts.mjs"
 import {runFactory,previewSteps} from "../history/software-factory/engine.mjs"
 import {sha256, verifySeedDir, readSeedManifest, exportSeedEntry, verifySeedEntry} from "../history/software-factory/cache.mjs"
@@ -29,6 +30,12 @@ test("real receipts, empty roots, offline replay, one-change invalidation and so
   const swift=await replay("swift")
   const alt=await replay("rust",{product:rust})
   const changed=await replay("mentions",{product:mentions})
+  const db=new DatabaseSync(join(root,"swift/store/factory.sqlite"),{readOnly:true})
+  try {
+    const count=table=>db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n
+    assert.equal(count("flows_step_cache"),verified.totalEntries)
+    assert.equal(count("flows_step_cache_recorded"),0,"Imported records must not claim local provenance")
+  } finally { db.close() }
   const keys=new Set()
   for (const run of [swift,alt,changed]){
     assert.equal(run.hits,7)
