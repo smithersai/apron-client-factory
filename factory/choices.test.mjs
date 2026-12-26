@@ -90,3 +90,15 @@ test("choose, save, branch, plan and reject invalid choices without clobbering a
   assert.deepEqual(loadProduct(originalFile),base)
   assert.equal(readdirSync(dir).length,2)
 })
+
+test("editing a product leaves the input unchanged and returns an independent copy", () => {
+  const product = structuredClone(original)
+  const before = structuredClone(product)
+  const edited = editProduct(product, { language: "rust", inboxNote: "Keep this note" })
+
+  assert.deepEqual(product, before)
+  assert.notEqual(edited, product)
+  assert.notEqual(edited.features, product.features)
+  assert.equal(edited.language, "rust")
+  assert.deepEqual(edited.features.inbox.policy.notes, [...product.features.inbox.policy.notes, "Keep this note"])
+})
