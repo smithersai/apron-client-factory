@@ -1,13 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { DEFAULT_PRESENTATION, editProduct, loadProduct, validateProduct } from "../history/software-factory/prompts.mjs"
 import { previewSteps } from "../history/software-factory/engine.mjs"
 import { verifyPresentation } from "../history/software-factory/verify.mjs"
 import { computeProviderId, FIXED_MODEL } from "./generate.mjs"
+import { applyChoices, runInteractive, shellQuote } from "./choose.mjs"
 
 const original = loadProduct("factory/product.json")
 const plan = product => previewSteps({
@@ -89,6 +90,76 @@ test("choose, save, branch, plan and reject invalid choices without clobbering a
   assert.equal(cli("cli","edit","--product",originalFile,"--accent","teal").status,1)
   assert.deepEqual(loadProduct(originalFile),base)
   assert.equal(readdirSync(dir).length,2)
+})
+
+const runChoose = (...args) => spawnSync(process.execPath, ["factory/choose.mjs", ...args], {encoding:"utf8", timeout:20000})
+async function scriptedSession(answers) {
+  const opts = { changes: {} }
+  await runInteractive(original, opts, {
+    question: async prompt => {
+      assert.ok(answers.length, "Unexpected prompt: " + prompt)
+      return answers.shift()
+    },
+    close() {},
+  })
+  assert.equal(answers.length, 0)
+  return opts
+}
+
+test("choose runs when invoked directly and refuses to quote control characters", () => {
+  const help = runChoose("--help")
+  assert.equal(help.status, 0, help.stderr)
+  assert.match(help.stdout, /Choose Your Own Adventure/)
+  assert.equal(shellQuote("A_^"), "'A_^'")
+  for (const code of [0, 31, 127, 159]) assert.throws(() => shellQuote("a" + String.fromCharCode(code)), /control characters/)
+})
+
+test("inbox rules accumulate across guided passes and in the save command", async () => {
+  const rules = ["Sort by room title first", "Keep this note"]
+  const pass = rule => ["workflow", "", "", "", rule]
+  const opts = await scriptedSession([...pass(rules[0]), ...pass(rules[1]), "done", ""])
+  const notes = applyChoices(original, opts.changes).features.inbox.policy.notes
+  assert.deepEqual(notes, [...original.features.inbox.policy.notes, ...rules])
+  const preview = runChoose("--inbox-note", rules[0], "--inbox-note", rules[1])
+  assert.equal(preview.status, 0, preview.stderr)
+  assert.ok(preview.stdout.includes("--inbox-note 'Sort by room title first' --inbox-note 'Keep this note'"))
+})
+
+test("Enter and the displayed skip default both leave inbox rules unchanged", async () => {
+  for (const answer of ["", "skip"]) {
+    const opts = await scriptedSession(["workflow", "", "", "", answer, "done", ""])
+    assert.deepEqual(opts.changes, {})
+  }
+})
+
+test("an occupied output path keeps the session and is never overwritten", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "apron-session-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const taken = join(dir, "taken.json"), fresh = join(dir, "fresh.json")
+  writeFileSync(taken, "keep")
+  const opts = await scriptedSession(["core", "rust", "", "done", taken, fresh])
+  assert.equal(opts.outPath, fresh)
+  assert.equal(loadProduct(fresh).language, "rust")
+  assert.equal(applyChoices(original, opts.changes).language, "rust")
+  const early = runChoose("--interactive", "--out", taken)
+  assert.notEqual(early.status, 0)
+  assert.match(early.stderr, /Refusing to overwrite/)
+  assert.equal(readFileSync(taken, "utf8"), "keep")
+})
+
+test("preview suggests a fresh path without changing an existing product", t => {
+  const dir = mkdtempSync(join(tmpdir(), "apron-preview-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, ".vibe"))
+  const existing = join(dir, ".vibe/product-rust.json")
+  writeFileSync(existing, "keep")
+  const result = spawnSync(process.execPath, [
+    resolve("factory/choose.mjs"), "--product", resolve("factory/product.json"), "--language", "rust",
+  ], {cwd:dir, encoding:"utf8", timeout:20000})
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.stdout.includes("--out .vibe/product-rust-2.json"))
+  assert.equal(readFileSync(existing, "utf8"), "keep")
+  assert.deepEqual(readdirSync(join(dir, ".vibe")), ["product-rust.json"])
 })
 
 test("editing a product leaves the input unchanged and returns an independent copy", () => {

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Guided choose-your-own-adventure CLI for Apron Relay product intent.
 // Never runs model inference, builds, or external shell commands.
-import { lstatSync, mkdirSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
+import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { editProduct, loadProduct, validateProduct, presentationFor } from "../history/software-factory/prompts.mjs"
 
@@ -83,14 +84,31 @@ function changeFor(flag, raw) {
   return { [key]: parse(raw) }
 }
 
+function valuesOf(value) {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value]
+}
+
+// Inbox rules accumulate. Every other choice keeps its latest value.
+function mergeChoice(changes, flag, raw) {
+  const change = changeFor(flag, raw)
+  if (changes.inboxNote !== undefined && change.inboxNote !== undefined) {
+    change.inboxNote = [...valuesOf(changes.inboxNote), change.inboxNote]
+  }
+  return { ...changes, ...change }
+}
+
 function options(argv) {
   const options = {help:{type:"boolean",short:"h"},interactive:{type:"boolean"}}
   for (const key of ["product","out",...Object.keys(questions)]) options[key] = {type:"string"}
+  options["inbox-note"].multiple = true
   const {values,tokens} = parseArgs({args:argv, options, tokens:true, strict:true})
-  if (new Set(tokens.map(t => t.name)).size !== tokens.length) throw Error("Duplicate option")
+  const single = tokens.filter(t => t.name !== "inbox-note")
+  if (new Set(single.map(t => t.name)).size !== single.length) throw Error("Duplicate option")
   const {help,interactive,product,out,...fields} = values
-  const changes = {}
-  for (const [flag,value] of Object.entries(fields)) Object.assign(changes,changeFor(flag,value))
+  let changes = {}
+  for (const [flag,value] of Object.entries(fields)) {
+    for (const raw of valuesOf(value)) changes = mergeChoice(changes,flag,raw)
+  }
   return {
     help, interactive, changes, productSpecified:product !== undefined,
     productPath:validatePathOption(product ?? DEFAULT_PRODUCT_PATH, "--product"),
@@ -105,9 +123,9 @@ export function applyChoices(baseProduct, changes) {
   if (changes.workflowLabel !== undefined) coreEdits.workflowLabel = changes.workflowLabel
   if (changes.workflowTriggers !== undefined) coreEdits.workflowTriggers = changes.workflowTriggers
   if (changes.workflowDraft !== undefined) coreEdits.workflowDraft = changes.workflowDraft
-  if (changes.inboxNote !== undefined) coreEdits.inboxNote = changes.inboxNote
 
   let next = editProduct(baseProduct, coreEdits)
+  for (const inboxNote of valuesOf(changes.inboxNote)) next = editProduct(next, { inboxNote })
 
   const hasPresentationEdit =
     changes.accent !== undefined ||
@@ -141,11 +159,16 @@ function pathExistsOrSymlink(absPath) {
   }
 }
 
-function writeExclusiveJson(outPath, product) {
-  const absPath = resolve(outPath)
-  if (pathExistsOrSymlink(absPath)) {
+function assertNewPath(outPath) {
+  if (pathExistsOrSymlink(resolve(outPath))) {
     throw new Error(`Refusing to overwrite existing path: ${outPath}`)
   }
+  return outPath
+}
+
+function writeExclusiveJson(outPath, product) {
+  assertNewPath(outPath)
+  const absPath = resolve(outPath)
   mkdirSync(dirname(absPath), { recursive: true })
   const json = JSON.stringify(product, null, 2) + "\n"
   try {
@@ -168,7 +191,7 @@ function renderMenu() {
     "  --workflow-label <label>           Focus filter label (default: On Call)",
     "  --workflow-triggers <a,b>          Two lowercase trigger words (default: incident,outage)",
     "  --workflow-draft <sentence>        Editable quick-reply draft sentence",
-    "  --inbox-note <text>                Append a custom inbox policy note",
+    "  --inbox-note <text>                Append a custom inbox policy note (repeatable)",
     "",
     "Native presentation controls (deterministic build options, zero model calls):",
     "  --accent indigo|teal|ember         Window accent color (default: indigo)",
@@ -214,14 +237,20 @@ function formatSaveRerunCommand(opts, changes, suggestedOut) {
     parts.push("--workflow-triggers", shellQuote(changes.workflowTriggers.join(",")))
   }
   if (changes.workflowDraft !== undefined) parts.push("--workflow-draft", shellQuote(changes.workflowDraft))
-  if (changes.inboxNote !== undefined) parts.push("--inbox-note", shellQuote(changes.inboxNote))
+  for (const note of valuesOf(changes.inboxNote)) parts.push("--inbox-note", shellQuote(note))
   parts.push("--out", shellQuote(suggestedOut))
   return parts.join(" ")
 }
 
 function renderSummary({ opts, appliedChanges, product, savedPath }) {
-  const suggestedOut = `.vibe/product-${product.language}.json`
   const hasAnyEdits = Object.keys(appliedChanges).length > 0
+  const stem = `.vibe/product-${product.language}`
+  let suggestedOut = stem + ".json"
+  if (!savedPath && hasAnyEdits) {
+    for (let suffix = 2; pathExistsOrSymlink(suggestedOut); suffix++) {
+      suggestedOut = stem + "-" + suffix + ".json"
+    }
+  }
   const pres = presentationFor(product)
   const wf = product.features.workflow.profile
   const notes = product.features.inbox.policy.notes
@@ -272,9 +301,13 @@ async function askValidated(rl, promptText, validateFn, defaultValue) {
   }
 }
 
-async function runInteractive(baseProduct, opts) {
+function openTerminal() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw Error("--interactive requires a terminal. Use --help for flags.")
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  return createInterface({ input: process.stdin, output: process.stdout })
+}
+
+// The prompt source is injectable so that tests can script a session.
+export async function runInteractive(baseProduct, opts, rl = openTerminal()) {
   const branches = {
     core: ["language", "inbox"],
     design: ["accent", "reading", "launch", "slash-search"],
@@ -306,14 +339,28 @@ async function runInteractive(baseProduct, opts) {
         const [label,choices] = questions[flag]
         const hint = choices ? " [" + choices.join(" / ") + "]" : ""
         await askValidated(rl, label + hint + " (" + defaults[flag] + ") ", raw => {
-          const next = {...opts.changes,...changeFor(flag,raw)}
+          if (flag === "inbox-note" && raw.trim().toLowerCase() === "skip") return
+          const next = mergeChoice(opts.changes,flag,raw)
           current = applyChoices(baseProduct, next)
           opts.changes = next
         }, null)
       }
     }
-    if (!opts.outPath) opts.outPath = await askValidated(rl, "New file under .vibe/ or Enter for preview only ",
-      path => validatePathOption(path,"--out"), "")
+    // Keep the terminal open until the exclusive write succeeds or the user chooses preview.
+    const save = path => {
+      writeExclusiveJson(validatePathOption(path, "--out"), current)
+      return path
+    }
+    if (opts.outPath) {
+      try {
+        save(opts.outPath)
+        return current
+      } catch (error) {
+        console.log(sanitizeDisplay(error.message))
+      }
+    }
+    opts.outPath = await askValidated(rl, "New file under .vibe/ or Enter for preview only ", save, "")
+    return current
   } finally {
     rl.close()
   }
@@ -323,13 +370,23 @@ async function main(argv = process.argv.slice(2)) {
   const opts = options(argv)
   if (!argv.length || opts.help) return console.log(renderMenu())
   const base = loadProduct(opts.productPath)
-  if (opts.interactive) await runInteractive(base,opts)
-  const product = applyChoices(base,opts.changes)
-  if (opts.outPath) writeExclusiveJson(opts.outPath,product)
+  if (opts.outPath) assertNewPath(opts.outPath)
+  const product = opts.interactive ? await runInteractive(base, opts) : applyChoices(base, opts.changes)
+  if (!opts.interactive && opts.outPath) writeExclusiveJson(opts.outPath, product)
   console.log(renderSummary({opts, product, appliedChanges:opts.changes, savedPath:opts.outPath || undefined}))
 }
 
-if (import.meta.main) main().catch(error => {
+// Older Node releases leave import.meta.main undefined, which silently skipped main.
+function invokedDirectly() {
+  if (import.meta.main !== undefined) return import.meta.main
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (invokedDirectly()) main().catch(error => {
   console.error(sanitizeDisplay(error.message))
   process.exitCode = 1
 })
