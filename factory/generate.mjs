@@ -17,7 +17,7 @@ import {
   verifySeedDir,
   verifySeedEntry,
 } from "../history/software-factory/cache.mjs"
-import { runFactory, previewSteps } from "../history/software-factory/engine.mjs"
+import { runFactory, previewSteps, assertSeedIdentity } from "../history/software-factory/engine.mjs"
 import { loadProduct, presentationFor } from "../history/software-factory/prompts.mjs"
 import { verifyBuiltClient } from "../history/software-factory/verify.mjs"
 
@@ -301,15 +301,10 @@ export async function main(argv = process.argv.slice(2)) {
   const providerId = computeProviderId()
   const expectedSeedDigest = loadSeedLock()
   assert.ok(existsSync(SEED_DIR), "Missing verified seed directory: " + SEED_DIR)
-  const seedSummary = verifySeedDir(SEED_DIR, expectedSeedDigest)
-  assert.ok(seedSummary.totalEntries > 0, "Verified seed contains no records: " + SEED_DIR)
-  for (const entry of seedSummary.entries) {
-    assert.equal(entry.model, FIXED_MODEL, "Seed record model mismatch for " + entry.stepKey)
-    assert.equal(entry.provider, providerId, "Seed record providerId mismatch for " + entry.stepKey)
-  }
+  const seed = { seedDir: SEED_DIR, expectedSeedDigest, model: FIXED_MODEL, providerId }
 
   if (opts.plan) {
-    const steps = await previewSteps({ product, seedDir: SEED_DIR, expectedSeedDigest, model: FIXED_MODEL, providerId })
+    const steps = await previewSteps({ product, ...seed, verifyAll: true })
     const ui = presentationFor(product)
     console.log("Offline plan (no files written, no model calls)")
     console.log(product.language, product.features.inbox.policy.prioritizeMentions ? "mentions" : "chronological")
@@ -323,6 +318,8 @@ export async function main(argv = process.argv.slice(2)) {
     return { steps, presentation: ui }
   }
 
+  const seedSummary = verifySeedDir(SEED_DIR, expectedSeedDigest)
+  assertSeedIdentity(seedSummary.entries, seed)
   mkdirSync(dirname(outDir), { recursive: true, mode: 0o700 })
   mkdirSync(outDir, { recursive: false, mode: 0o700 })
 

@@ -24,6 +24,20 @@ Smithers generates the client core. The [shared native library](clients/support/
 
 [Generation runs, failures and verification](NOTICE.md#how-to-inspect-the-run)
 
+## Benchmark offline planning
+
+After `bun run prepare:factory`, run `bun run bench` at the repository root.
+It compares separate record verification and preview with the CLI's combined
+pass. Both check all records against the pinned manifest. The recorded Swift
+brief should reuse all seven steps. Renaming the workflow should leave one
+step to author and integration pending. The benchmark checks that the two
+paths produce identical plans. It does no authoring or native build.
+
+The JSON reports wall and process CPU milliseconds per plan for nine
+alternating pairs after two warmup pairs. Each sample averages three plans.
+Compare the medians and sample spread on the same machine and Node version.
+Runtime startup, setup and result comparisons are excluded.
+
 ## Tested behavior
 
 <!-- smithers:examples -->

@@ -93,9 +93,17 @@ export async function inspectFactory({ product, seedDir = null, providerIdentity
   }
 }
 
+export function assertSeedIdentity(entries, { seedDir, model, providerId }) {
+  assert.ok(entries.length > 0, "Verified seed contains no records: " + seedDir)
+  for (const entry of entries) {
+    assert.equal(entry.model, model, "Seed record model mismatch for " + entry.stepKey)
+    assert.equal(entry.provider, providerId, "Seed record providerId mismatch for " + entry.stepKey)
+  }
+}
+
 // Read-only impact preview. No workspace, provider calls or speculative cache hits.
 // A descendant key is unknowable until all its declared input bytes exist.
-export async function previewSteps({ product, seedDir, expectedSeedDigest, model, providerId }) {
+export async function previewSteps({ product, seedDir, expectedSeedDigest, model, providerId, verifyAll = false }) {
   validateProduct(product)
   const loaded = readSeedManifest(seedDir)
   assert.ok(loaded && expectedSeedDigest && loaded.digest === expectedSeedDigest, "Untrusted records")
@@ -123,6 +131,17 @@ export async function previewSteps({ product, seedDir, expectedSeedDigest, model
     const [{path, sha256}] = entry.outputs
     assert.equal(path, step.path)
     inputs.set(path, {path, sha256, content: blobs.get(sha256).toString("utf8")})
+  }
+  // Hits were verified when they supplied inputs. The CLI must also verify
+  // unused records from the same manifest before it can report a plan.
+  if (verifyAll) {
+    const { entries } = loaded.manifest
+    assertSeedIdentity(Object.values(entries), { seedDir, model, providerId })
+    const reused = new Set(steps.filter(step => step.status === "reuse").map(step => step.stepKey))
+    for (const [key, entry] of Object.entries(entries)) {
+      assert.equal(key, entry.stepKey, "Manifest key does not match entry.stepKey")
+      if (!reused.has(key)) verifySeedEntry(entry, seedDir)
+    }
   }
   return steps
 }
