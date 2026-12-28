@@ -15,6 +15,12 @@ Use this branch to verify builds, compare variants, run cross-language interop, 
 node --test history/factory.test.mjs factory/records.test.mjs factory/choices.test.mjs
 ```
 
+<!-- smithers:examples -->
+- Pressing Enter or choosing skip keeps the current inbox rules. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L141)
+- Choosing an occupied file preserves the existing brief and lets you save elsewhere. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L148)
+<!-- tests 9a8406f7108cb0c7f555c495a1c0a8839fbfeee2aa0431c44ae4fa5a584a164a -->
+<!-- /smithers:examples -->
+
 For the full local comparison, run `node factory/check.mjs`. This exercises Swift, Rust, Swift mentions first, a private Ember build and a Teal keyboard build. Check the printed directory for `check.json`. The two presentation edits must reuse the same seven step keys as their base, change the executable, and preserve inbox behavior. The Rust and Swift baseline projections must agree.
 
 The full comparison also tests the Safari fallback with a real loopback HTTP callback. This separate check links the shared host with a stub core and substitutes the browser and Apron peer. It covers switching away from a stalled browser, rejecting invalid callbacks, redeeming a test code and closing the listener. Generated cores retain their offline sandbox for the account suite. Report real Safari page visibility and live account sign-in separately from the automated checks.

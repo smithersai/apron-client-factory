@@ -8,5 +8,8 @@
   ],
   ".agents/skills/configure-apron/references/runbook.md": [
     "factory/choices.test.mjs"
+  ],
+  ".agents/skills/apron-testing/SKILL.md": [
+    "factory/choices.test.mjs"
   ]
 }
