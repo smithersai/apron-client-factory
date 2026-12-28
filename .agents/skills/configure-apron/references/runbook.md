@@ -35,6 +35,8 @@ On a repeat run pick fresh file and directory names throughout. Keep existing ev
 
 `factory/generate.mjs` defaults to strict offline replay (zero inference) against `factory/records`, verified against the plain-hex SHA-256 lock `factory/records.sha256`, fixed model `gemini-4-hydrogen-xhigh`, and `providerId` derived from `factory/gemini.mjs`.
 
+Reformatting a brief or sorting its JSON object keys preserves all seven pinned records. Array order still matters. For example, reordering the contracts requirements changes the architecture prompt. Check reuse with `node factory/generate.mjs --product <file> --plan` before replaying an edited brief.
+
 Omit `--out` for a fresh directory under `.vibe/runs/` or choose an unused path. `--build` is permitted only for verified pinned offline replays (7/7 cache hits, 0 misses) and runs `buildNativeClient` followed by `verifyBuiltClient` in-process.
 
 ```sh
@@ -159,3 +161,11 @@ The offline `account` checks exercise AppKit against a test peer and simulated b
 - Supported target languages are `swift` and `rust` only, implementing `apron-v11` over `apron_event`, `apron_free`, and `apron_triage = 1`.
 - `factory/generate.mjs` treats CLI flags, product JSON, and records as untrusted and fails closed on unsupported flags, existing `--out` paths, `--author` + `--build`, or integrity mismatches.
 - Never sign in to live servers, send messages, post externally, or expose secrets.
+
+## Tested behavior
+
+<!-- smithers:examples -->
+- Pressing Enter or choosing skip keeps the current inbox rules. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L141)
+- Choosing an occupied file preserves the existing brief and lets you save elsewhere. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L148)
+<!-- tests 9a8406f7108cb0c7f555c495a1c0a8839fbfeee2aa0431c44ae4fa5a584a164a -->
+<!-- /smithers:examples -->
