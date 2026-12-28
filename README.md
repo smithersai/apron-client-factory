@@ -38,6 +38,10 @@ alternating pairs after two warmup pairs. Each sample averages three plans.
 Compare the medians and sample spread on the same machine and Node version.
 Runtime startup, setup and result comparisons are excluded.
 
+## Check Relay replay evidence
+
+Run `node --test factory/property-replay.test.mjs` with Node 26.15.1 to check the event format without building a client. The tests cover duplicate messages, inbox resolution and draft delivery. A missing event or a passing summary in place of observations fails verification. Inspect the first mismatched event before rerunning the native checks.
+
 ## Tested behavior
 
 <!-- smithers:examples -->

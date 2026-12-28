@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual as same } from "node:util"
+import { prepareReplay, checkReplay } from "./property-replay.mjs"
 import { control, grade } from "../apron/eval.mjs"
 import { cases as fuzzCases, seed as FUZZ_SEED } from "../factory/hidden.mjs"
 import { executable, invoke, invokeAsync } from "../native/replay.mjs"
@@ -236,56 +237,15 @@ export function verifyInboxPolicy(buildDir, product) {
 // Deterministic property/fuzz test using the exact pinned seed and corpus from history/factory/hidden.mjs.
 async function verifyPropertyFuzz(buildDir, expectedExecSha) {
   const vectors = await fuzzCases()
-  const runs = vectors.map((values) => {
-    const ids = values.map((n) => String(n + 1))
-    const events = ids.map((id) => ({
-      frame: {
-        method: "message",
-        params: { room_id: "ops", message_id: id, log_id: id, body: { text: id }, from: { user_id: "peer" } },
-      },
-    }))
-    const sorted = [...new Set(ids)].sort((a, b) => Number(a) - Number(b))
-    const cursor = String(values[0])
-    const draft = "draft " + ids[0]
-    return {
-      input: [
-        { reset: true, user: "self" },
-        ...events,
-        events[0],
-        { resolved: [sorted[0]] },
-        { bounds: { room: "ops", cursor, head: "300" } },
-        { compose: draft, room: "ops" },
-      ],
-      expected: {
-        sorted,
-        remaining: sorted.slice(1),
-        bounds: { room_id: "ops", after: String(+cursor + 1), before: "300" },
-        request: { room_id: "ops", body: { text: draft } },
-      },
-    }
-  })
-
+  const runs = prepareReplay(vectors)
   const events = runs.flatMap((r) => r.input)
   assert.equal(sha256(readFileSync(executable("Relay", buildDir))), expectedExecSha)
   const start = performance.now()
   const rows = await invokeAsync("Relay", events, buildDir)
   const ms = performance.now() - start
   assert.ok(ms < 15_000, "15s replay property budget exceeded")
+  const transcript = checkReplay(runs, rows)
   assert.deepEqual(await invokeAsync("Relay", events, buildDir), rows, "Replay changed across restarts")
-
-  let end = 0
-  const transcript = runs.map(({ input, expected }) => {
-    end += input.length
-    const state = rows[end - 3]
-    assert.equal(state.rooms.length, 1)
-    const ids = state.rooms[0].messages.map((m) => m.message_id)
-    assert.deepEqual(ids, expected.sorted)
-    assert.equal(state.rooms[0].room_id, "ops")
-    assert.deepEqual(rows[end - 2], expected.bounds)
-    assert.deepEqual(rows[end - 1].request, expected.request)
-    assert.deepEqual(state.inbox.map((m) => m.message_id), expected.remaining)
-    return [ids, rows[end - 2], rows[end - 1].request.body.text]
-  })
 
   return {
     ok: true,
