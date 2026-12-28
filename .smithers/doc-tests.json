@@ -1,0 +1,12 @@
+{
+  "$repository": "smithersai/apron-client-factory",
+  "README.md": [
+    "factory/choices.test.mjs"
+  ],
+  ".agents/skills/configure-apron/SKILL.md": [
+    "factory/choices.test.mjs"
+  ],
+  ".agents/skills/configure-apron/references/runbook.md": [
+    "factory/choices.test.mjs"
+  ]
+}

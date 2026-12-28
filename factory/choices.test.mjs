@@ -138,14 +138,14 @@ test("inbox rules accumulate across guided passes and in the save command", asyn
   assert.ok(preview.stdout.includes("--inbox-note 'Sort by room title first' --inbox-note 'Keep this note'"))
 })
 
-test("Enter and the displayed skip default both leave inbox rules unchanged", async () => {
+test("Docs: Pressing Enter or choosing skip keeps the current inbox rules.", async () => {
   for (const answer of ["", "skip"]) {
     const opts = await scriptedSession(["workflow", "", "", "", answer, "done", ""])
     assert.deepEqual(opts.changes, {})
   }
 })
 
-test("an occupied output path keeps the session and is never overwritten", async t => {
+test("Docs: Choosing an occupied file preserves the existing brief and lets you save elsewhere.", async t => {
   const dir = mkdtempSync(join(tmpdir(), "apron-session-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const taken = join(dir, "taken.json"), fresh = join(dir, "fresh.json")

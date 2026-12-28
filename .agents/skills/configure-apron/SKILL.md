@@ -44,3 +44,11 @@ Keep tests local and the protocol and privacy gates intact. Show the app, verifi
 ## Account handoff
 
 Explain **Sign in with browser** for existing accounts. A name in the guest field cannot authenticate the user. Leave passkeys, credentials and sending to the user. Verify the offline `account` result in the build report. See [account support](references/runbook.md#account-support) for the supported server flow and guest draft recovery.
+
+## Tested behavior
+
+<!-- smithers:examples -->
+- Pressing Enter or choosing skip keeps the current inbox rules. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L141)
+- Choosing an occupied file preserves the existing brief and lets you save elsewhere. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L148)
+<!-- tests 9a8406f7108cb0c7f555c495a1c0a8839fbfeee2aa0431c44ae4fa5a584a164a -->
+<!-- /smithers:examples -->

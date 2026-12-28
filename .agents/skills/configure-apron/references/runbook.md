@@ -161,3 +161,11 @@ The offline `account` checks exercise AppKit against a test peer and simulated b
 - Supported target languages are `swift` and `rust` only, implementing `apron-v11` over `apron_event`, `apron_free`, and `apron_triage = 1`.
 - `factory/generate.mjs` treats CLI flags, product JSON, and records as untrusted and fails closed on unsupported flags, existing `--out` paths, `--author` + `--build`, or integrity mismatches.
 - Never sign in to live servers, send messages, post externally, or expose secrets.
+
+## Tested behavior
+
+<!-- smithers:examples -->
+- Pressing Enter or choosing skip keeps the current inbox rules. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L141)
+- Choosing an occupied file preserves the existing brief and lets you save elsewhere. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L148)
+<!-- tests 9a8406f7108cb0c7f555c495a1c0a8839fbfeee2aa0431c44ae4fa5a584a164a -->
+<!-- /smithers:examples -->

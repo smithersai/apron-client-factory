@@ -23,3 +23,13 @@ Smithers generates the client core. The [shared native library](clients/support/
 **Already have an Apron account?** Enter `server.apron.chat`, choose **Sign in with browser**, and use your existing sign-in method. If your browser opens without a sign-in page, choose **Sign in with Safari** in Relay. Check the account in the sidebar. If you wrote a message as a guest, open the same room and choose **Restore guest draft** to review it. Signing in never sends a message. Disconnecting clears the session token.
 
 [Generation runs, failures and verification](NOTICE.md#how-to-inspect-the-run)
+
+## Tested behavior
+
+<!-- smithers:examples -->
+- Pressing Enter or choosing skip keeps the current inbox rules. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L141)
+- Choosing an occupied file preserves the existing brief and lets you save elsewhere. [Test](https://github.com/smithersai/apron-client-factory/blob/main/factory/choices.test.mjs#L148)
+<!-- tests 9a8406f7108cb0c7f555c495a1c0a8839fbfeee2aa0431c44ae4fa5a584a164a -->
+<!-- /smithers:examples -->
+
+[Refresh these examples](https://github.com/smithersai/action/blob/40d0826e9f0fab38e189aa64ab8fa6a25af23303/docs/README.md) after changing the tests.
