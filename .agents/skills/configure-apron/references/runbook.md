@@ -35,6 +35,8 @@ On a repeat run pick fresh file and directory names throughout. Keep existing ev
 
 `factory/generate.mjs` defaults to strict offline replay (zero inference) against `factory/records`, verified against the plain-hex SHA-256 lock `factory/records.sha256`, fixed model `gemini-4-hydrogen-xhigh`, and `providerId` derived from `factory/gemini.mjs`.
 
+Reformatting a brief or sorting its JSON object keys preserves all seven pinned records. Array order still matters. For example, reordering the contracts requirements changes the architecture prompt. Check reuse with `node factory/generate.mjs --product <file> --plan` before replaying an edited brief.
+
 Omit `--out` for a fresh directory under `.vibe/runs/` or choose an unused path. `--build` is permitted only for verified pinned offline replays (7/7 cache hits, 0 misses) and runs `buildNativeClient` followed by `verifyBuiltClient` in-process.
 
 ```sh

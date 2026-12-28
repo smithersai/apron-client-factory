@@ -124,15 +124,20 @@ export function editProduct(product, edits = {}) {
 export function specSliceFor(product, stepId) {
   validateProduct(product)
   switch (stepId) {
-    case "spec":
+    case "spec": {
       // Language-independent! Changing product.language MUST NOT alter this slice.
+      // This slice is printed verbatim in the prompt. Keep the pinned field order
+      // even when a JSON editor reorders the brief's object keys.
+      const { triage, exports, platformLibrary } = product.hostAbi
+      const { summary, requirements } = product.features.contracts
       return {
         version: product.version,
         product: product.product,
         protocol: product.protocol,
-        hostAbi: product.hostAbi,
-        contracts: product.features.contracts,
+        hostAbi: { triage, exports, platformLibrary },
+        contracts: { summary, requirements },
       }
+    }
     case "contracts":
       return {
         version: product.version,

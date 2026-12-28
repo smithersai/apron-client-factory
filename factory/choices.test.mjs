@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { DEFAULT_PRESENTATION, editProduct, loadProduct, validateProduct } from "../history/software-factory/prompts.mjs"
+import { canonicalJson } from "../history/software-factory/cache.mjs"
 import { previewSteps } from "../history/software-factory/engine.mjs"
 import { verifyPresentation } from "../history/software-factory/verify.mjs"
 import { computeProviderId, FIXED_MODEL } from "./generate.mjs"
@@ -32,6 +33,18 @@ test("unsupported or contradictory choices fail before requesting an author", ()
     change(product)
     assert.throws(() => validateProduct(product))
   }
+})
+
+test("sorting JSON keys preserves pinned records while reordering requirements changes the spec", async () => {
+  const sorted = JSON.parse(canonicalJson(original))
+  const baseline = await plan(original)
+  assert.ok(baseline.every(step => step.status === "reuse"))
+  assert.deepEqual(await plan(sorted), baseline)
+
+  sorted.features.contracts.requirements.reverse()
+  const [spec, ...downstream] = await plan(sorted)
+  assert.equal(spec.status, "author")
+  assert.ok(downstream.every(step => step.status === "pending"))
 })
 
 test("real step keys stay reusable for host choices and defer downstream predictions for missing inputs", async () => {
