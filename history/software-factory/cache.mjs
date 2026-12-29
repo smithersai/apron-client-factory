@@ -260,15 +260,14 @@ export function verifySeedDir(seedDir, expectedDigest = null) {
 // Fails CLOSED on any tampered manifest, evidence seal, blob hash, or conflicting cache entry.
 export const hydrateSeed = (seedDir, expectedDigest = null) =>
   Effect.gen(function*() {
-    const provenanceByKey = new Map()
     if (!seedDir && expectedDigest !== null) return yield* Effect.fail(Error("No seed supplied for expected digest"))
-    if (!seedDir) return { loaded: 0, manifestSha256: null, provenanceByKey }
+    if (!seedDir) return { loaded: 0, manifestSha256: null }
     const loaded = readSeedManifest(seedDir)
     if (!loaded) {
       if (expectedDigest !== null) {
         return yield* Effect.fail(Error("Expected seed manifest missing at " + seedDir))
       }
-      return { loaded: 0, manifestSha256: null, provenanceByKey }
+      return { loaded: 0, manifestSha256: null }
     }
     if (expectedDigest !== null && loaded.digest !== expectedDigest) {
       return yield* Effect.fail(Error("Seed manifest digest mismatch: expected " + expectedDigest + ", got " + loaded.digest))
@@ -276,8 +275,10 @@ export const hydrateSeed = (seedDir, expectedDigest = null) =>
 
     const cache = yield* CacheStore.CacheStore
     const artifacts = yield* ArtifactStore.ArtifactStore
+    if (!cache.importHead) return yield* Effect.fail(Error("CacheStore cannot import seed records"))
 
-    for (const [key, entry] of Object.entries(loaded.manifest.entries)) {
+    const entries = Object.entries(loaded.manifest.entries)
+    for (const [key, entry] of entries) {
       if (key !== entry.stepKey) {
         return yield* Effect.fail(Error("Tampered seed manifest key mismatch: " + key))
       }
@@ -293,7 +294,8 @@ export const hydrateSeed = (seedDir, expectedDigest = null) =>
         }
       }
 
-      const putOutcome = yield* cache.put({
+      // Import the head only. Local provenance belongs to steps this journal recorded.
+      const putOutcome = yield* cache.importHead({
         keyDigest: entry.stepKey,
         result: {
           outputs: entry.outputs,
@@ -307,17 +309,11 @@ export const hydrateSeed = (seedDir, expectedDigest = null) =>
       if (putOutcome._tag === "Conflict") {
         return yield* Effect.fail(Error("CacheStore conflict for tampered stepKey: " + entry.stepKey))
       }
-
-      provenanceByKey.set(entry.stepKey, {
-        runId: entry.recordedRunId,
-        eventSeq: entry.recordedEventSeq,
-      })
     }
 
     return {
-      loaded: provenanceByKey.size,
+      loaded: entries.length,
       manifestSha256: loaded.digest,
-      provenanceByKey,
     }
   })
 
@@ -442,10 +438,10 @@ export function exportSeedEntry(seedDir, entryWithoutDigest, fileBytesByPath) {
   return entry
 }
 
-// Helper for reading & validating a single CacheStore record by key (with optional provenance).
-export const lookupCache = (stepKey, recordedBy) =>
+// Helper for reading a single CacheStore record by key.
+export const lookupCache = (stepKey) =>
   Effect.gen(function*() {
     const cache = yield* CacheStore.CacheStore
-    const found = yield* cache.get(stepKey, recordedBy ? { recordedBy } : undefined)
+    const found = yield* cache.get(stepKey)
     return Option.isSome(found) ? found.value : null
   })

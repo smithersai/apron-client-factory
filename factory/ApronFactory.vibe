@@ -128,29 +128,28 @@ export function stepDefinitions(language: TargetLanguage): readonly StepDefiniti
   ]
 }
 
+// No engine cache policy: reuse is keyed by StepKey.content inside each action
+// (history/software-factory/engine.mjs), because the {stepId} payload omits the brief and model.
 function declareStep(step: StepDefinition) {
-  return Action.withCache(
-    Action.make(step.actionName, {
-      implementationVersion: FACTORY_VERSION,
+  return Action.make(step.actionName, {
+    implementationVersion: FACTORY_VERSION,
+    tier: "sealed",
+    payload: { stepId: StepId },
+    success: StepResult,
+    error: Schema.String,
+    effects: {
+      reads: [...step.reads],
+      writes: [...step.writes],
       tier: "sealed",
-      payload: { stepId: StepId },
-      success: StepResult,
-      error: Schema.String,
-      effects: {
-        reads: [...step.reads],
-        writes: [...step.writes],
-        tier: "sealed",
-        mode: "expected",
-        onConflict: "serialize",
-      },
-      fileBoundary: {
-        readSet: step.reads.map((file) => FileSet.Glob.make({ include: [file] })),
-        writeSet: [...step.writes],
-        boundaryMode: "hard",
-      },
-    }),
-    { scope: "shared" },
-  )
+      mode: "expected",
+      onConflict: "serialize",
+    },
+    fileBoundary: {
+      readSet: step.reads.map((file) => FileSet.Glob.make({ include: [file] })),
+      writeSet: [...step.writes],
+      boundaryMode: "hard",
+    },
+  })
 }
 
 export function buildFactory(language: TargetLanguage) {
