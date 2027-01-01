@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.250 --> 00:00:04.520
+Put mentions first in the inbox. That is one value in the brief.
+
+2
+00:00:04.640 --> 00:00:08.570
+Only two of the seven steps need new code. Let's trace why.
+
+3
+00:00:09.450 --> 00:00:13.780
+Four feature steps run side by side, then integration joins them.
+
+4
+00:00:13.900 --> 00:00:16.970
+Each step can read only the files it declares.
+
+5
+00:00:17.850 --> 00:00:22.250
+First, the brief is cut up. The inbox step gets the inbox section.
+
+6
+00:00:22.370 --> 00:00:25.240
+For our edit, only the inbox slice changes.
+
+7
+00:00:25.360 --> 00:00:27.960
+So why does integration run again too?
+
+8
+00:00:28.817 --> 00:00:33.347
+Each step has a key: one hash over the inputs that shape its output.
+
+9
+00:00:33.467 --> 00:00:37.537
+That includes the hash of every upstream file the step reads.
+
+10
+00:00:38.417 --> 00:00:42.017
+Inbox gets a new key because its instructions changed.
+
+11
+00:00:42.137 --> 00:00:45.937
+Integration gets one because it reads the new inbox file.
+
+12
+00:00:46.057 --> 00:00:48.657
+The other five keys match exactly.
+
+13
+00:00:49.517 --> 00:00:54.517
+The engine looks up each key. A hit is verified before the file is written.
+
+14
+00:00:54.637 --> 00:00:57.237
+Offline, a miss is an error.
+
+15
+00:00:57.357 --> 00:01:00.157
+Only the author flag lets it call a model.
+
+16
+00:01:01.017 --> 00:01:05.687
+In the recorded first run, seven steps used about 309 thousand tokens.
+
+17
+00:01:05.807 --> 00:01:09.607
+The mentions edit used about 121 thousand, for two steps.
+
+18
+00:01:09.727 --> 00:01:12.927
+These are single runs, so read them as examples.
+
+19
+00:01:13.783 --> 00:01:18.053
+The recorded inbox now starts with 12 and 100, the two mentions.
+
+20
+00:01:18.173 --> 00:01:22.503
+The trade-off: tracking whole files is safe, but can repeat work.
+
+21
+00:01:22.623 --> 00:01:26.623
+And a hash shows that a file is unchanged, not who wrote it.

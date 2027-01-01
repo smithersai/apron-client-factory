@@ -1,0 +1,316 @@
+{
+ "commit": "b3f0bf47a44e2b1b0c709fbafe8be0612bb22985",
+ "platform": "Linux x86_64",
+ "node": "v26.15.1",
+ "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+ "macosAppBuilt": false,
+ "plans": {
+  "rust": {
+   "spec": "reuse",
+   "contracts": "reuse",
+   "reducer": "reuse",
+   "inbox": "reuse",
+   "composer": "reuse",
+   "workflow": "reuse",
+   "integration": "reuse"
+  },
+  "mentions": {
+   "spec": "reuse",
+   "contracts": "reuse",
+   "reducer": "reuse",
+   "inbox": "reuse",
+   "composer": "reuse",
+   "workflow": "reuse",
+   "integration": "reuse"
+  },
+  "support": {
+   "spec": "reuse",
+   "contracts": "reuse",
+   "reducer": "reuse",
+   "inbox": "reuse",
+   "composer": "reuse",
+   "workflow": "author",
+   "integration": "pending"
+  }
+ },
+ "runs": {
+  "swift": {
+   "hits": 7,
+   "misses": 0,
+   "tokens": 0,
+   "elapsedMs": 479,
+   "steps": [
+    {
+     "stepId": "spec",
+     "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+     "path": "spec/architecture.md",
+     "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+     "cache": "hit"
+    },
+    {
+     "stepId": "contracts",
+     "stepKey": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+     "path": "src/contracts.swift",
+     "sha256": "6a684d67a4855a619ebbd6c7a601bace1f6b9de0ae6e8a5a21993a2a1d5fe53c",
+     "cache": "hit"
+    },
+    {
+     "stepId": "reducer",
+     "stepKey": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+     "path": "src/reducer.swift",
+     "sha256": "f061d98279e5eb8583ffdabd43de66d7a3a4c2b87b82e82a617b17d5a47a2189",
+     "cache": "hit"
+    },
+    {
+     "stepId": "inbox",
+     "stepKey": "key1_98ba92261e05c5adf0c59b332f3ab0230c6af195a986c5bead6561efdf13244c",
+     "path": "src/inbox.swift",
+     "sha256": "eab52f73f1299b6637f60c10f6502be3ca2626f6b60b5305cd354917d93bc966",
+     "cache": "hit"
+    },
+    {
+     "stepId": "composer",
+     "stepKey": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+     "path": "src/composer.swift",
+     "sha256": "11105cb05fc640b2a0aa729ce1d10e6c1fb17fe590aa82001c744f53575e52ad",
+     "cache": "hit"
+    },
+    {
+     "stepId": "workflow",
+     "stepKey": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+     "path": "src/workflow.swift",
+     "sha256": "7415477939faf08f6415954737ec960a4e4d3246b1bb8361add883d05591f89f",
+     "cache": "hit"
+    },
+    {
+     "stepId": "integration",
+     "stepKey": "key1_f61c3cf1bca916cc5dda94a023ae9d70977dcd862d85c779f5b5698602f8c911",
+     "path": "src/integration.swift",
+     "sha256": "3d21f0117b02168b7aa79519e0dadaf6c6623a150c21f8ce34951598fb04a805",
+     "cache": "hit"
+    }
+   ]
+  },
+  "rust": {
+   "hits": 7,
+   "misses": 0,
+   "tokens": 0,
+   "elapsedMs": 488,
+   "steps": [
+    {
+     "stepId": "spec",
+     "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+     "path": "spec/architecture.md",
+     "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+     "cache": "hit"
+    },
+    {
+     "stepId": "contracts",
+     "stepKey": "key1_4fe4c6b508f2034b13acdeab93ea69770707f5db9cdf077fc91c678ec6a846f5",
+     "path": "src/contracts.rs",
+     "sha256": "314caf3b0b81dad2d3dff6ac15c17215a40717b808afc221e27082f28eb99c8d",
+     "cache": "hit"
+    },
+    {
+     "stepId": "reducer",
+     "stepKey": "key1_f103511bb2315eb5508eae9e3812cf9238aa09be87098e949d723425a1e4083f",
+     "path": "src/reducer.rs",
+     "sha256": "c7e25b45c9d334cd87556c037388dd7cb15cce7c10c0e8f28145fdf62a923087",
+     "cache": "hit"
+    },
+    {
+     "stepId": "inbox",
+     "stepKey": "key1_c8fd081ae0f7487c54f133b4214307cdb771e47bd55cf8e5ea1a56f7e1be77c0",
+     "path": "src/inbox.rs",
+     "sha256": "b3ee2fbc4b721ae119ac7a3d804f6722533bef4fadc731655bb8ab0199c5d908",
+     "cache": "hit"
+    },
+    {
+     "stepId": "composer",
+     "stepKey": "key1_b06785b21e68f1be968d81696f478ba9ac00d274f564d5ebf49c0381c1bf5053",
+     "path": "src/composer.rs",
+     "sha256": "9ecc57aee9ee8740136a1f8cffd261cde31e70192bf3a9e1c8a20f360313e364",
+     "cache": "hit"
+    },
+    {
+     "stepId": "workflow",
+     "stepKey": "key1_9efbf9e2d7d3893842f9445ba71948e220412c29c09a3259c939293b9b789437",
+     "path": "src/workflow.rs",
+     "sha256": "1737e787179e16ea5f9cd262e14b3e58d24725a33e166a4c70217b5ef7bcf713",
+     "cache": "hit"
+    },
+    {
+     "stepId": "integration",
+     "stepKey": "key1_ba92e219207e45e8bc0f5dc0c36ff933e9dd2a99d7017304fa1c447cc49d04cb",
+     "path": "src/integration.rs",
+     "sha256": "6b7e01195f3bb8b59bdba24ab01ec312db258bb41c06aac6d6e020ac5ef09a82",
+     "cache": "hit"
+    }
+   ]
+  },
+  "mentions": {
+   "hits": 7,
+   "misses": 0,
+   "tokens": 0,
+   "elapsedMs": 519,
+   "steps": [
+    {
+     "stepId": "spec",
+     "stepKey": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+     "path": "spec/architecture.md",
+     "sha256": "4820cf166cc5379dad16f7c520e53caecb941ece26199773cccaed356248e537",
+     "cache": "hit"
+    },
+    {
+     "stepId": "contracts",
+     "stepKey": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+     "path": "src/contracts.swift",
+     "sha256": "6a684d67a4855a619ebbd6c7a601bace1f6b9de0ae6e8a5a21993a2a1d5fe53c",
+     "cache": "hit"
+    },
+    {
+     "stepId": "reducer",
+     "stepKey": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+     "path": "src/reducer.swift",
+     "sha256": "f061d98279e5eb8583ffdabd43de66d7a3a4c2b87b82e82a617b17d5a47a2189",
+     "cache": "hit"
+    },
+    {
+     "stepId": "inbox",
+     "stepKey": "key1_be9ed66680ca765df746e7b8ea405716c18a3760eb8326cb4d06a84082997e30",
+     "path": "src/inbox.swift",
+     "sha256": "da513dcc92fc76be8ef6dbe67ec7c08b9c0b7a2396a0e9effef3b3bf05f33082",
+     "cache": "hit"
+    },
+    {
+     "stepId": "composer",
+     "stepKey": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+     "path": "src/composer.swift",
+     "sha256": "11105cb05fc640b2a0aa729ce1d10e6c1fb17fe590aa82001c744f53575e52ad",
+     "cache": "hit"
+    },
+    {
+     "stepId": "workflow",
+     "stepKey": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+     "path": "src/workflow.swift",
+     "sha256": "7415477939faf08f6415954737ec960a4e4d3246b1bb8361add883d05591f89f",
+     "cache": "hit"
+    },
+    {
+     "stepId": "integration",
+     "stepKey": "key1_b1594c14d15cb846558bfa854c62fbac39870924767fa2bf57ba0bc358557b31",
+     "path": "src/integration.swift",
+     "sha256": "4a12b88190cfaba48cabd14fb1e1ad1320264a8cbc4939c3a087994460cc2416",
+     "cache": "hit"
+    }
+   ]
+  }
+ },
+ "supportReplay": {
+  "exit": 1,
+  "error": "Offline replay cache miss for ApronFactory/workflow"
+ },
+ "fixtures": {
+  "passed": 30,
+  "total": 30,
+  "failed": [],
+  "snapshots": 50
+ },
+ "core": {
+  "triage": 1,
+  "inbox": [
+   "2",
+   "10",
+   "12",
+   "20",
+   "100"
+  ],
+  "key_j": 1,
+  "reply": {
+   "body": {
+    "text": "On it"
+   },
+   "reply_to": {
+    "message_id": "12"
+   },
+   "room_id": "ops"
+  },
+  "resolve_12": [
+   "2",
+   "10",
+   "20",
+   "100"
+  ],
+  "undo": [
+   "2",
+   "10",
+   "12",
+   "20",
+   "100"
+  ],
+  "focus": [
+   "1"
+  ],
+  "malformed": "{}"
+ },
+ "trace": [
+  {
+   "stepId": "spec",
+   "sameKey": true,
+   "before": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+   "after": "key1_14b1c236d1ac2b7be190f5b385a7cafeffa95a8281235e0ee19f6ad4f6642e51",
+   "briefSliceChanged": false,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "contracts",
+   "sameKey": true,
+   "before": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+   "after": "key1_0ad42f5bed709a292c1649e2b754b1d6b7606d4135c7e040667517ec695c2a0b",
+   "briefSliceChanged": false,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "reducer",
+   "sameKey": true,
+   "before": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+   "after": "key1_29580aa496b517fb7aa614b640d04e0e988c79419141fb1ff53ead066afa29ed",
+   "briefSliceChanged": false,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "inbox",
+   "sameKey": false,
+   "before": "key1_98ba92261e05c5adf0c59b332f3ab0230c6af195a986c5bead6561efdf13244c",
+   "after": "key1_be9ed66680ca765df746e7b8ea405716c18a3760eb8326cb4d06a84082997e30",
+   "briefSliceChanged": true,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "composer",
+   "sameKey": true,
+   "before": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+   "after": "key1_f25dae8906021052c33874279976190c3b0b335c16e0b8ffbf3cf8059526e12c",
+   "briefSliceChanged": false,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "workflow",
+   "sameKey": true,
+   "before": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+   "after": "key1_582c3df38d83bc53aa552ad7dcd0533fdc93ef5b9d5ca20ee7d4146cb7a2e449",
+   "briefSliceChanged": false,
+   "changedUpstream": []
+  },
+  {
+   "stepId": "integration",
+   "sameKey": false,
+   "before": "key1_f61c3cf1bca916cc5dda94a023ae9d70977dcd862d85c779f5b5698602f8c911",
+   "after": "key1_b1594c14d15cb846558bfa854c62fbac39870924767fa2bf57ba0bc358557b31",
+   "briefSliceChanged": false,
+   "changedUpstream": [
+    "src/inbox.swift"
+   ]
+  }
+ ]
+}

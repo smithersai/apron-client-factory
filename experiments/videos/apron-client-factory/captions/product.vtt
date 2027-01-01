@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.250 --> 00:00:05.320
+Let's make a Rust version of the Relay chat client, without calling a model.
+
+2
+00:00:05.440 --> 00:00:09.500
+We ran every step up to the Mac app build, which needs a Mac.
+
+3
+00:00:10.383 --> 00:00:14.453
+First, save your choices. The original brief stays untouched.
+
+4
+00:00:14.573 --> 00:00:18.773
+Language changes the generated code. The accent color does not.
+
+5
+00:00:19.650 --> 00:00:22.250
+Next, ask for a plan.
+
+6
+00:00:22.370 --> 00:00:24.970
+Each of the seven steps gets a status.
+
+7
+00:00:25.090 --> 00:00:28.620
+Reuse means a pinned file already matches your brief.
+
+8
+00:00:29.483 --> 00:00:34.613
+Now drop the plan flag. The factory writes each file after checking its hash.
+
+9
+00:00:34.733 --> 00:00:37.733
+Seven hits, zero misses, about half a second.
+
+10
+00:00:38.617 --> 00:00:43.017
+We compiled that Rust code and sent it six messages, out of order.
+
+11
+00:00:43.137 --> 00:00:47.007
+The inbox comes back sorted by number: 2, 10, 12, 20, 100.
+
+12
+00:00:47.127 --> 00:00:49.727
+Your own message, 105, is left out.
+
+13
+00:00:50.583 --> 00:00:53.453
+Resolve message 12 and it leaves the inbox.
+
+14
+00:00:53.573 --> 00:00:56.173
+Undo, and it returns to its place.
+
+15
+00:00:56.293 --> 00:00:59.293
+Reply builds a request for the right message.
+
+16
+00:01:00.150 --> 00:01:04.280
+How do you know it worked? All 30 protocol replay cases match.
+
+17
+00:01:04.400 --> 00:01:09.740
+And when a brief needs code nobody has recorded, the replay stops with an error.
+
+18
+00:01:10.617 --> 00:01:15.747
+On a Mac, add the build and preview flags to get the full app and its report.
+
+19
+00:01:15.867 --> 00:01:19.007
+Then check the report before you trust the app.

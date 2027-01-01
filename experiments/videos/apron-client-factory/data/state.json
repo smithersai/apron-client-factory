@@ -1,0 +1,87 @@
+{
+ "countedAt": "2026-12-25T05:49Z",
+ "repositories": {
+  "smithersai/apron-client-factory": {
+   "sha": "b3f0bf47a44e2b1b0c709fbafe8be0612bb22985",
+   "commits": 13,
+   "authorAddresses": 2,
+   "firstCommit": "2026-12-16",
+   "lastCommit": "2026-12-18",
+   "tags": 0,
+   "pullRequestRefs": 1
+  },
+  "shazow/apron": {
+   "sha": "63b1bd84084f4c26e8876ab176ee256ac5478d8e",
+   "commits": 228,
+   "authorAddresses": 3,
+   "firstCommit": "2026-09-19",
+   "lastCommit": "2026-12-18",
+   "tags": 9,
+   "pullRequestRefs": 137
+  },
+  "apron-chat/apron-web": {
+   "sha": "5fe04986d41e20ae413d6105a0b48ab5a3b63d65",
+   "commits": 430,
+   "authorAddresses": 5,
+   "firstCommit": "2026-09-20",
+   "lastCommit": "2026-12-23",
+   "tags": 0,
+   "pullRequestRefs": 377
+  },
+  "apron-chat/apron-server-go": {
+   "sha": "a1a43f90e36a0466a14d2184abf5b4ecdba337a8",
+   "commits": 160,
+   "authorAddresses": 5,
+   "firstCommit": "2026-09-20",
+   "lastCommit": "2026-12-20",
+   "tags": 0,
+   "pullRequestRefs": 77
+  },
+  "apron-chat/apron-server-cloudflare": {
+   "sha": "00801f205a8064f7f0c6924498b5b06911f2a10d",
+   "commits": 192,
+   "authorAddresses": 3,
+   "firstCommit": "2026-09-20",
+   "lastCommit": "2026-12-23",
+   "tags": 0,
+   "pullRequestRefs": 157
+  },
+  "vrypan/SideTable": {
+   "sha": "c7bc1aa92ac241b6fbfb8730978ca10a53498c12",
+   "commits": 280,
+   "authorAddresses": 1,
+   "firstCommit": "2026-10-19",
+   "lastCommit": "2026-12-04",
+   "tags": 26,
+   "pullRequestRefs": 0
+  },
+  "stevedylandev/whisk": {
+   "sha": "909bf26f1fe8a81aace211318c95bee0dbaa0fc0",
+   "commits": 8,
+   "authorAddresses": 1,
+   "firstCommit": "2026-10-28",
+   "lastCommit": "2026-10-30",
+   "tags": 0,
+   "pullRequestRefs": 0
+  }
+ },
+ "coreRepositories": [
+  "shazow/apron",
+  "apron-chat/apron-web",
+  "apron-chat/apron-server-go",
+  "apron-chat/apron-server-cloudflare"
+ ],
+ "coreCommitsByMonth": {
+  "2026-09": 327,
+  "2026-10": 246,
+  "2026-11": 304,
+  "2026-12": 133
+ },
+ "protocolCommitsSincePin": 4,
+ "unavailable": [
+  "users",
+  "downloads",
+  "GitHub stars and forks",
+  "revenue"
+ ]
+}

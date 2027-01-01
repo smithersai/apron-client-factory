@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.250 --> 00:00:04.450
+This project turns one product brief into a native chat client.
+
+2
+00:00:04.570 --> 00:00:08.700
+The chat protocol is called Apron. The client is called Relay.
+
+3
+00:00:09.583 --> 00:00:14.253
+The public history is short: thirteen commits, 16 to 18 December 2026.
+
+4
+00:00:14.373 --> 00:00:20.433
+On day one the team withdrew early generation claims and started again with sealed records.
+
+5
+00:00:20.553 --> 00:00:25.293
+There are no tagged releases. Builds are signed only for local testing.
+
+6
+00:00:26.150 --> 00:00:31.880
+Three variants are ready today. The project recorded 41 of 41 desktop checks for each.
+
+7
+00:00:32.000 --> 00:00:36.800
+Anyone with the repository can replay them offline, with no model calls.
+
+8
+00:00:36.920 --> 00:00:41.390
+Anything new needs a hosted model, and a person to review its code.
+
+9
+00:00:42.250 --> 00:00:47.720
+The protocol and its reference projects started in September and have stayed busy.
+
+10
+00:00:47.840 --> 00:00:52.300
+The factory targets version 11, which is still the current version.
+
+11
+00:00:53.183 --> 00:00:58.713
+Relay has company. There is a reference web client, and a Mac app called SideTable.
+
+12
+00:00:58.833 --> 00:01:02.833
+whisk covers the terminal, but has been quiet since October.
+
+13
+00:01:02.953 --> 00:01:07.893
+What sets Relay apart is how it is made: you edit a brief, not the client.
+
+14
+00:01:08.750 --> 00:01:12.680
+We found no public figures for users, downloads or revenue.
+
+15
+00:01:12.800 --> 00:01:17.940
+In short: its recorded checks pass, it is very new, and adoption is unproven.
